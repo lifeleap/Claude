@@ -109,3 +109,13 @@ test('fetchPlaces：相同座標第二次走快取', async () => {
   await fetchPlaces(33.00012, 121.00008, { fetchImpl, urls: ['https://a/x'] });
   assert.equal(n, 1);
 });
+test('fetchTransitNear：回傳各類站點最近距離，同一地點走快取', async () => {
+  const { fetchTransitNear } = await import('../server/analysis/places.js');
+  let n = 0;
+  const fetchImpl = async () => { n++; return jsonResponse({ elements: [node({ highway: 'bus_stop', name: '站' }, 150), node({ railway: 'station', station: 'subway', name: '捷運' }, 600)] }); };
+  const r = await fetchTransitNear(LAT, LNG, { fetchImpl, urls: ['https://a/x'] });
+  assert.ok(Math.abs(r.bus - 150) <= 5 && Math.abs(r.metro - 600) <= 5);
+  assert.equal(r.train, null);
+  await fetchTransitNear(LAT, LNG, { fetchImpl, urls: ['https://a/x'] });
+  assert.equal(n, 1);
+});

@@ -337,8 +337,8 @@ function placesCard(card) {
 
 /* ---------- 通勤 ---------- */
 const DEST_KEY = 'rc.dest';
-const commuteCache = (id, q) => store.get(`rc.cm.${id}`, {})[q] ?? null;
-const putCommute = (id, q, r) => store.set(`rc.cm.${id}`, { ...store.get(`rc.cm.${id}`, {}), [q]: r });
+const commuteCache = (id, q) => store.get(`rc.cm2.${id}`, {})[q] ?? null;
+const putCommute = (id, q, r) => store.set(`rc.cm2.${id}`, { ...store.get(`rc.cm2.${id}`, {}), [q]: r });
 
 async function getCommute(cardId, q) {
   const hit = commuteCache(cardId, q);
@@ -347,6 +347,8 @@ async function getCommute(cardId, q) {
   putCommute(cardId, q, commute);
   return commute;
 }
+/** Google 地圖大眾運輸路線（不需金鑰；使用者點了才會開啟） */
+const transitLink = (l, d) => `https://www.google.com/maps/dir/?api=1&origin=${l.lat},${l.lng}&destination=${d.lat},${d.lng}&travelmode=transit`;
 const fmtMin = (m) => (m == null ? '不建議' : m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分鐘`);
 
 function commuteCard(card) {
@@ -361,13 +363,23 @@ function commuteCard(card) {
       h('div', {}, h('small', {}, '機車'), h('b', {}, fmtMin(c.minutes.scooter))),
       h('div', {}, h('small', {}, '開車（含停車）'), h('b', {}, fmtMin(c.minutes.car))),
       h('div', {}, h('small', {}, '步行'), h('b', {}, fmtMin(c.minutes.walk))),
-      h('div', {}, h('small', {}, '路程'), h('b', {}, `${c.distanceKm} 公里`))),
+      h('div', {}, h('small', {}, '路程'), h('b', {}, `${c.distanceKm} 公里`)),
+      c.transit ? h('div', {}, h('small', {}, c.transit.minutes != null ? `${c.transit.label}（粗估）` : '公車／捷運'), h('b', {}, c.transit.minutes != null ? `約 ${fmtMin(c.transit.minutes)}` : '—')) : null),
+    c.transit ? h('p', { class: 'note' }, c.transit.minutes != null
+      ? `${c.transit.label}：步行約 ${c.transit.walk} 分＋候車 ${c.transit.wait} 分＋乘車 ${c.transit.ride} 分。只依站點距離推估，不確定有沒有直達路線，請用地圖確認實際班次。`
+      : c.transit.reason) : null,
+    h('p', { class: 'row-actions' }, h('a', { class: 'btn small', href: transitLink(card.listing, c.dest), target: '_blank', rel: 'noopener noreferrer' }, '用 Google 地圖查實際公車／捷運班次 ↗')),
     h('p', { class: 'note' }, `目的地對應到：${c.dest.name}${c.dest.approx ? '（門牌查不到，以路段估算）' : ''}。為非尖峰時段估計，上下班時間請多抓 30% 到 50%。`));
+  // 不鎖按鈕：自動估算進行中時使用者仍可改目的地，以最後一次送出的為準
+  let seq = 0;
   const run = async (q) => {
-    btn.disabled = true;
-    box.replaceChildren(h('p', { class: 'hint' }, '估算中…'));
-    try { show(await getCommute(card.id, q)); store.set(DEST_KEY, q); } catch (e) { box.replaceChildren(h('div', { class: 'error' }, e.message)); }
-    btn.disabled = false;
+    const mine = ++seq;
+    box.replaceChildren(h('p', { class: 'hint' }, `正在估算到「${q}」的通勤時間…`));
+    try {
+      const c = await getCommute(card.id, q);
+      if (mine !== seq) return;
+      show(c); store.set(DEST_KEY, q);
+    } catch (e) { if (mine === seq) box.replaceChildren(h('div', { class: 'error' }, e.message)); }
   };
   const saved = store.get(DEST_KEY, '');
   if (saved) queueMicrotask(() => run(saved));
@@ -435,6 +447,7 @@ async function renderCompare(ids) {
     const cm = [];
     for (const c of cards) cm.push(c.listing.lat == null ? null : await getCommute(c.id, dest).catch(() => null));
     rows.splice(4, 0, [`通勤（機車到${dest.slice(0, 8)}）`, (c) => cm[cards.indexOf(c)]?.minutes.scooter ?? null, 'min', (v) => (v == null ? '—' : `${v} 分鐘`)]);
+    rows.splice(5, 0, ['大眾運輸（粗估）', (c) => cm[cards.indexOf(c)]?.transit?.minutes ?? null, 'min', (v, c) => (v == null ? '—' : `約 ${v} 分（${cm[cards.indexOf(c)].transit.label}）`)]);
   }
   const head = h('tr', {}, h('th', { scope: 'col' }), cards.map((c) => h('th', { scope: 'col' }, h('a', { href: `/c/${c.id}`, 'data-nav': true }, `${c.listing.district ?? ''}${c.listing.road ?? ''}`), h('br'), h('small', { class: 'hint' }, c.listing.kind ?? ''))));
   const body = rows.map(([label, get, best, fmt]) => {

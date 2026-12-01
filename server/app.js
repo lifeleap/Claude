@@ -137,7 +137,10 @@ export function createApp(deps) {
         if (!deps.commute) throw new AppError('NOT_AVAILABLE', '通勤估算未啟用', 501);
         if (!commuteLimiter.take(ip)) throw new AppError('RATE_LIMIT', '通勤查詢次數已達上限，請稍後再試', 429);
         const body = await readJson(req, 2000);
-        return sendJson(res, 200, { commute: await deps.commute({ lat: card.listing.lat, lng: card.listing.lng }, body.q) });
+        // 物件端站點距離取自卡片的週邊資料（週邊分析失敗時就不估大眾運輸）
+        const s = card.places?.summary;
+        const homeTransit = s ? { bus: s.bus?.nearest?.distance ?? null, metro: s.metro?.nearest?.distance ?? null, train: s.train?.nearest?.distance ?? null } : null;
+        return sendJson(res, 200, { commute: await deps.commute({ lat: card.listing.lat, lng: card.listing.lng }, body.q, homeTransit) });
       }
 
       m = pathname.match(/^\/api\/cards\/([a-z0-9]+)$/);

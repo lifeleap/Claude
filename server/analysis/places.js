@@ -222,3 +222,26 @@ export async function fetchPlaces(lat, lng, { fetchImpl = fetch, urls = DEFAULT_
   cache.set(key, result);
   return result;
 }
+
+/**
+ * 只查大眾運輸站點（公車站牌、捷運與火車站），給通勤估算的目的地端使用；比完整週邊查詢輕很多。
+ * @returns {{bus:number|null, metro:number|null, train:number|null}} 各類最近距離（公尺）
+ */
+const transitCache = new Map(); // 同一個目的地（公司、學校）會被很多張卡片重複查詢
+
+export async function fetchTransitNear(lat, lng, { fetchImpl = fetch, urls = DEFAULT_OVERPASS_URLS, timeoutMs = 15_000, retryDelayMs = 1000 } = {}) {
+  const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  if (transitCache.has(key)) return transitCache.get(key);
+  const query = `[out:json][timeout:15];
+(
+  node(around:600,${lat},${lng})[highway=bus_stop];
+  nwr(around:1200,${lat},${lng})[railway~"^(station|halt|subway_entrance)$"];
+);
+out center tags 300;`;
+  const s = summarize(await queryOverpass(query, { fetchImpl, urls, timeoutMs, retryDelayMs }), lat, lng);
+  const d = (k) => s[k]?.nearest?.distance ?? null;
+  const result = { bus: d('bus'), metro: d('metro'), train: d('train') };
+  if (transitCache.size >= CACHE_MAX) transitCache.delete(transitCache.keys().next().value);
+  transitCache.set(key, result);
+  return result;
+}

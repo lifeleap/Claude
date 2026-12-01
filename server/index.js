@@ -1,7 +1,7 @@
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RentIndex } from './analysis/market.js';
-import { fetchPlaces, DEFAULT_OVERPASS_URLS } from './analysis/places.js';
+import { fetchPlaces, fetchTransitNear, DEFAULT_OVERPASS_URLS } from './analysis/places.js';
 import { fetchListing } from './listing/fetch591.js';
 import { geocodeRoad, searchPlaceNear } from './geo/nominatim.js';
 import { commute, route } from './geo/commute.js';
@@ -22,7 +22,12 @@ const app = createApp({
   fetchListing: (url) => fetchListing(url),
   fetchPlaces: (lat, lng) => fetchPlaces(lat, lng, { urls: overpassUrls }),
   geocode: (q) => geocodeRoad(q),
-  commute: (home, q) => commute(home, q, { searchPlace: (s, near) => searchPlaceNear(s, near), route: (a, b) => route(a, b, { baseUrl: env.OSRM_URL || undefined }) }),
+  commute: (home, q, homeTransit) => commute(home, q, {
+    searchPlace: (s, near) => searchPlaceNear(s, near),
+    route: (a, b) => route(a, b, { baseUrl: env.OSRM_URL || undefined }),
+    transitNear: (lat, lng) => fetchTransitNear(lat, lng, { urls: overpassUrls }),
+    homeTransit,
+  }),
   anthropicKey: env.ANTHROPIC_API_KEY || null,
 });
 
