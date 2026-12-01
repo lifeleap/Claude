@@ -1,0 +1,254 @@
+// 地點健檢 actions：地名搜尋建議、產卡、取卡、補地址修正、重查週邊、單一物件租金比對、服務狀態。
+// 週邊與安寧沿用原始演算法（server/src/lib/places.ts），行情沿用原始比對（market.ts）。
+
+import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
+import { and, desc, eq } from "drizzle-orm";
+import * as schema from "./schema";
+import { AppError } from "./lib/errors";
+import { buildLocationCard, refineLocationCard, refreshLocationPlaces, type LocationDeps, type LocationStoreLike } from "./lib/card";
+import { fetchPlaces } from "./lib/places";
+import { geocodeRoad, searchPlaces } from "./lib/nominatim";
+import { rentIndex } from "./lib/market";
+import type { LocationCard, LocationCardDraft } from "./lib/types";
+
+const ID_RE = /^[a-z0-9]{8}$/;
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"; // 去除易混淆字元（同原始 store）
+
+function newId(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length] ?? "a").join("");
+}
+
+/** 固定視窗的簡易速率限制（空間環境取不到來源 IP，以全域計數近似每 IP 上限） */
+class RateLimiter {
+  limit: number;
+  windowMs: number;
+  hits = new Map<string, { start: number; n: number }>();
+  constructor(limit: number, windowMs: number) { this.limit = limit; this.windowMs = windowMs; }
+  take(key: string): boolean {
+    const now = Date.now();
+    const rec = this.hits.get(key);
+    if (!rec || now - rec.start >= this.windowMs) { this.hits.set(key, { start: now, n: 1 }); return true; }
+    rec.n += 1;
+    return rec.n <= this.limit;
+  }
+}
+const createLimiter = new RateLimiter(30, 3600_000);
+const searchLimiter = new RateLimiter(120, 3600_000);
+
+/** 舊版租屋卡的 payload 形狀不同，一律視為不存在，避免新前端讀到舊格式 */
+function asLocationCard(payload: string): LocationCard | null {
+  try {
+    const parsed = JSON.parse(payload) as LocationCard;
+    if (!parsed || typeof parsed !== "object" || !("place" in parsed) || !("facets" in parsed)) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+function makeStore(ctx: Ctx): LocationStoreLike {
+  const db = ctx.db<typeof schema>();
+  return {
+    async findRecent(source, sourceId) {
+      const rows = await db
+        .select()
+        .from(schema.cards)
+        .where(and(eq(schema.cards.source, source), eq(schema.cards.sourceId, sourceId)))
+        .orderBy(desc(schema.cards.createdAt))
+        .limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      if (Date.now() - row.createdAt >= 6 * 3600_000) return null; // 6 小時內同一地點直接回傳既有卡片
+      return asLocationCard(row.payload);
+    },
+    async save(draft: LocationCardDraft) {
+      let id = newId();
+      for (let i = 0; i < 5; i++) {
+        const existing = await db.select({ id: schema.cards.id }).from(schema.cards).where(eq(schema.cards.id, id)).limit(1);
+        if (!existing.length) break;
+        id = newId();
+      }
+      const full: LocationCard = { ...draft, id, createdAt: new Date().toISOString() };
+      await db.insert(schema.cards).values({
+        id,
+        source: "place",
+        sourceId: `${draft.place.lat.toFixed(4)},${draft.place.lng.toFixed(4)}`,
+        createdAt: Date.parse(full.createdAt),
+        payload: JSON.stringify(full),
+      });
+      return full;
+    },
+    async update(card: LocationCard) {
+      await db.update(schema.cards).set({ payload: JSON.stringify(card) }).where(eq(schema.cards.id, card.id));
+      return card;
+    },
+    async get(id: string) {
+      if (!ID_RE.test(id)) return null;
+      const rows = await db.select().from(schema.cards).where(eq(schema.cards.id, id)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return asLocationCard(row.payload);
+    },
+  };
+}
+
+function makeDeps(ctx: Ctx): LocationDeps {
+  return {
+    rentIndex: rentIndex(),
+    fetchPlaces: (lat, lng) => fetchPlaces(lat, lng),
+    search: (q) => searchPlaces(q),
+    geocode: (q) => geocodeRoad(q),
+    store: makeStore(ctx),
+  };
+}
+
+/** AppError 的訊息是給使用者看的繁體中文，直接轉成 action 錯誤訊息 */
+function toUserError(e: unknown): Error {
+  if (e instanceof AppError) return new Error(e.message);
+  if (e instanceof Error) return e;
+  return new Error("系統發生錯誤，請稍後再試");
+}
+
+const selectionSchema = z.object({
+  name: z.string().min(1).max(100),
+  displayName: z.string().max(400).nullish(),
+  lat: z.number(),
+  lng: z.number(),
+  city: z.string().max(10).nullish(),
+  district: z.string().max(10).nullish(),
+  road: z.string().max(40).nullish(),
+  approx: z.boolean(),
+});
+
+const suggestionSchema = z.object({
+  label: z.string(),
+  displayName: z.string(),
+  typeLabel: z.string(),
+  lat: z.number(),
+  lng: z.number(),
+  city: z.string().nullable(),
+  district: z.string().nullable(),
+  road: z.string().nullable(),
+  approx: z.boolean(),
+});
+
+const healthResponse = z.object({
+  ok: z.literal(true),
+  rentData: z.object({ version: z.string(), seasons: z.array(z.string()), rows: z.number() }),
+});
+
+const cardResponse = z.object({ card: z.any(), reused: z.boolean() });
+
+export const Actions = {
+  health: defineAction({
+    description: "回傳服務狀態與實價登錄行情資料版本、季度與筆數。",
+    request: z.object({}),
+    response: healthResponse,
+    async handler(): Promise<z.infer<typeof healthResponse>> {
+      const idx = rentIndex();
+      return { ok: true as const, rentData: { version: idx.version, seasons: idx.seasons, rows: idx.count } };
+    },
+  }),
+
+  searchPlaces: defineAction({
+    description: "依使用者輸入的文字搜尋地點建議（社區、地址、路名、地標、捷運站名皆可），供搜尋框下拉清單使用。",
+    request: z.object({ q: z.string().min(1).max(100) }),
+    response: z.object({ suggestions: z.array(suggestionSchema) }),
+    async handler(_ctx, args): Promise<{ suggestions: z.infer<typeof suggestionSchema>[] }> {
+      if (!searchLimiter.take("search")) return { suggestions: [] };
+      return { suggestions: await searchPlaces(args.q) };
+    },
+  }),
+
+  createCard: defineAction({
+    description: "為一個地點產生健檢卡：可帶入搜尋建議選定的地點，或只給查詢文字由伺服器定位（找不到精確地點時退回路段約略位置）。",
+    request: z.object({
+      selection: selectionSchema.optional(),
+      query: z.string().max(100).optional(),
+    }),
+    response: cardResponse,
+    async handler(ctx, args): Promise<z.infer<typeof cardResponse>> {
+      if (!createLimiter.take("create")) {
+        throw new Error("一小時內產生的卡片已達上限，請稍後再試");
+      }
+      try {
+        const { card, reused } = await buildLocationCard({ selection: args.selection, query: args.query }, makeDeps(ctx));
+        ctx.invalidateQueries();
+        return { card, reused };
+      } catch (e) {
+        throw toUserError(e);
+      }
+    },
+  }),
+
+  getCard: defineAction({
+    description: "依卡片 ID 取得一張地點健檢卡；不存在或為舊格式時 card 為 null。",
+    request: z.object({ id: z.string().max(20) }),
+    response: z.object({ card: z.any().nullable() }),
+    async handler(ctx, args) {
+      const store = makeStore(ctx);
+      return { card: await store.get(args.id) };
+    },
+  }),
+
+  refineCard: defineAction({
+    description: "使用者補上地址或路段後，重新定位並重算這張卡的週邊、面向與行情（卡片 ID 不變）。",
+    request: z.object({ id: z.string().max(20), address: z.string().min(2).max(120) }),
+    response: z.object({ card: z.any() }),
+    async handler(ctx, args) {
+      const deps = makeDeps(ctx);
+      const card = await deps.store.get(args.id);
+      if (!card) throw new Error("找不到這張卡片");
+      if (!createLimiter.take("create")) throw new Error("修正次數已達上限，請稍後再試");
+      try {
+        const updated = await refineLocationCard(card, args.address, deps);
+        ctx.invalidateQueries();
+        return { card: updated };
+      } catch (e) {
+        throw toUserError(e);
+      }
+    },
+  }),
+
+  refreshPlaces: defineAction({
+    description: "為週邊分析失敗的地點卡重新查詢 OpenStreetMap 週邊資料並重算面向佔比。",
+    request: z.object({ id: z.string().max(20) }),
+    response: z.object({ card: z.any() }),
+    async handler(ctx, args) {
+      const deps = makeDeps(ctx);
+      const card = await deps.store.get(args.id);
+      if (!card) throw new Error("找不到這張卡片");
+      if (card.places) return { card }; // 已有週邊資料，不重複查詢
+      if (!createLimiter.take("create")) throw new Error("重試次數已達上限，請稍後再試");
+      try {
+        const updated = await refreshLocationPlaces(card, deps);
+        ctx.invalidateQueries();
+        return { card: updated };
+      } catch (e) {
+        throw toUserError(e);
+      }
+    },
+  }),
+
+  rentCheck: defineAction({
+    description: "把某間房的月租、坪數、類型對照這張地點卡所在行政區的實價登錄行情（原始比對規則），回傳落點與合理區間。",
+    request: z.object({
+      id: z.string().max(20),
+      rent: z.number().min(1000).max(1_000_000),
+      ping: z.number().min(1).max(300),
+      kind: z.enum(["整層住家", "獨立套房", "分租套房", "雅房"]),
+      rooms: z.number().int().min(0).max(20).nullish(),
+    }),
+    response: z.object({ market: z.any() }),
+    async handler(ctx, args) {
+      const store = makeStore(ctx);
+      const card = await store.get(args.id);
+      if (!card) throw new Error("找不到這張卡片");
+      const market = rentIndex().evaluate({
+        city: card.place.city, district: card.place.district, road: card.place.road,
+        kind: args.kind, ping: args.ping, rent: args.rent, rooms: args.rooms ?? null,
+      });
+      return { market };
+    },
+  }),
+} satisfies ActionsModule;
