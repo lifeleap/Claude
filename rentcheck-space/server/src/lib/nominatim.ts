@@ -1,6 +1,7 @@
 // 地名搜尋與地理編碼（Nominatim）：社區、地址、路名、地標、捷運站名都可搜尋。
-// 範圍先以台中為主：viewbox 偏重台中（bounded=0 只偏重排序、不排除其他縣市），
-// 之後擴充全台時拿掉 viewbox 即可，搜尋與解析邏輯不用改。
+// 範圍先以台中為主：查詢限制在台中範圍框內（bounded=1，企劃書 6.3）；
+// 之後擴充全台時改掉範圍框即可，搜尋與解析邏輯不用改。
+// 節制：最少 2 個字、停止輸入後才查（前端 debounce）、伺服器每秒 1 次、相同查詢快取。
 import type { GeoSuggestion } from "./types";
 
 type FetchImpl = typeof fetch;
@@ -52,29 +53,59 @@ function toSuggestion(item: NominatimItem): GeoSuggestion | null {
     label,
     displayName: item.display_name,
     typeLabel: TYPE_LABEL[item.type ?? ""] ?? (item.class === "amenity" ? "地標" : item.class === "shop" ? "店家" : "地點"),
-    lat, lng, city, district, road, approx,
+    lat, lng, city, district, road, approx, placeId: null,
   };
 }
 
 async function nominatimSearch(q: string, limit: number, fetchImpl: FetchImpl, userAgent: string): Promise<NominatimItem[]> {
   await throttle();
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=tw&limit=${limit}&viewbox=${TAICHUNG_VIEWBOX}&bounded=0&q=${encodeURIComponent(q)}`;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=tw&limit=${limit}&viewbox=${TAICHUNG_VIEWBOX}&bounded=1&q=${encodeURIComponent(q)}`;
   const res = await fetchImpl(url, { headers: { "user-agent": userAgent, "accept-language": "zh-TW" }, signal: AbortSignal.timeout(9000) });
   if (!res.ok) return [];
   return (await res.json()) as NominatimItem[];
 }
 
-/** 搜尋建議清單：打字時即時查詢，社區名稱、地址、路名、地標、站名都可 */
+const searchCache = new Map<string, GeoSuggestion[]>();
+const SEARCH_CACHE_MAX = 200;
+
+/** 搜尋建議清單：打字時即時查詢，社區名稱、地址、路名、地標、站名都可。最少 2 個字，相同查詢走快取 */
 export async function searchPlaces(
   q: string,
   { fetchImpl = fetch, userAgent = "LocationCheck/1.0", limit = 6 }: { fetchImpl?: FetchImpl; userAgent?: string; limit?: number } = {},
 ): Promise<GeoSuggestion[]> {
   const query = q.trim();
-  if (!query) return [];
+  if (query.length < 2) return [];
+  const cacheKey = `${query}|${limit}`;
+  const hit = searchCache.get(cacheKey);
+  if (hit) return hit;
   try {
     const items = await nominatimSearch(query, limit, fetchImpl, userAgent);
-    return items.map(toSuggestion).filter((s): s is GeoSuggestion => s != null);
+    const out = items.map(toSuggestion).filter((s): s is GeoSuggestion => s != null);
+    if (searchCache.size >= SEARCH_CACHE_MAX) { const first = searchCache.keys().next().value; if (first) searchCache.delete(first); }
+    searchCache.set(cacheKey, out);
+    return out;
   } catch { return []; }
+}
+
+/** 座標反查行政區／路段：租金行情需要行政區與路名對上實價登錄欄位 */
+export async function reverseGeocode(
+  lat: number,
+  lng: number,
+  { fetchImpl = fetch, userAgent = "LocationCheck/1.0" }: { fetchImpl?: FetchImpl; userAgent?: string } = {},
+): Promise<{ city: string | null; district: string | null; road: string | null } | null> {
+  try {
+    await throttle();
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
+    const res = await fetchImpl(url, { headers: { "user-agent": userAgent, "accept-language": "zh-TW" }, signal: AbortSignal.timeout(9000) });
+    if (!res.ok) return null;
+    const item = (await res.json()) as NominatimItem;
+    const a = item.address ?? {};
+    return {
+      city: (a.city ?? a.county ?? a.state ?? null)?.replace(/台/g, "臺") ?? null,
+      district: a.suburb ?? a.city_district ?? a.town ?? a.village ?? a.borough ?? null,
+      road: a.road ?? null,
+    };
+  } catch { return null; }
 }
 
 /**

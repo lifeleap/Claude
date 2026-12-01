@@ -1,7 +1,8 @@
 // 地點健檢卡產生流程：地點 → 週邊（Overpass）→ 面向佔比 → 租金行情參考 → 落庫
+// 生活機能與安寧度沿用已驗證評分（places.ts）；學校／醫療／停車／嫌惡設施依企劃書 7.3 的門檻與權重。
 import { AppError } from "./errors";
-import { distScore, round } from "./stats";
-import type { Facet, GeoSuggestion, LocationCard, LocationCardDraft, PlaceInfo, Places } from "./types";
+import { clamp, distScore, round } from "./stats";
+import type { Facet, FacetSub, GeoSuggestion, LocationCard, LocationCardDraft, PlaceInfo, Places, RentRef } from "./types";
 import type { RentIndex } from "./market";
 
 export interface LocationStoreLike {
@@ -16,6 +17,7 @@ export interface LocationDeps {
   fetchPlaces: (lat: number, lng: number) => Promise<Places>;
   search: (q: string) => Promise<GeoSuggestion[]>;
   geocode: (q: { city: string | null; district: string | null; road: string | null; address: string | null }) => Promise<{ lat: number; lng: number } | null>;
+  reverse?: (lat: number, lng: number) => Promise<{ city: string | null; district: string | null; road: string | null } | null>;
   store: LocationStoreLike;
 }
 
@@ -28,6 +30,7 @@ export interface SelectionInput {
   district?: string | null;
   road?: string | null;
   approx: boolean;
+  precision?: "exact" | "road" | "district";
 }
 
 const fmtDist = (m: number | null | undefined): string => (m == null ? "未說明" : m < 1000 ? `${m} 公尺` : `${(m / 1000).toFixed(1)} 公里`);
@@ -41,67 +44,153 @@ function parseCityDistrict(text: string): { city: string | null; district: strin
   return { city, district };
 }
 
+const SCHOOL_NOTE = "這是距離，不是學區範圍；就讀學校請以教育局公告為準。";
+const FLOOD_DETAIL = "未說明：目前沒有接入公開的淹水資料，本項不代表沒有淹水風險。";
+
 /**
- * 把面向整理成百分比呈現。生活機能與安寧度沿用原始評分；
- * 學區、醫療、停車、嫌惡設施用同一種「距離線性換算」呈現（distScore），附最近距離與數量；
- * 淹水紀錄目前沒有接入可查詢的公開來源，標示未說明、不臆測。
+ * 把面向整理成百分比呈現（企劃書 7.2／7.3）。面向之間不加總、不平均；
+ * 查無資料顯示「未說明」不顯示 0%，但查詢成功且範圍內確實沒有設施時顯示 0% 並註明查無（OSM）。
+ * 單組 Overpass 查詢失敗時，只有依賴該組的面向標「未說明」。
  */
-export function buildFacets(places: Places | null): Facet[] {
-  const flood: Facet = {
-    key: "flood", label: "淹水紀錄", pct: null, nearest: null, count: null,
-    detail: "未說明：目前尚未接入水利署淹水潛勢或歷史淹水紀錄的查詢結果，這一項不以猜測填補",
+export function buildFacets(places: Places | null, rentRef: RentRef | null): Facet[] {
+  const flood: Facet = { key: "flood", label: "淹水紀錄", pct: null, nearest: null, count: null, detail: FLOOD_DETAIL };
+  const whole = rentRef?.kinds.find((k) => k.kind === "整層住家") ?? rentRef?.kinds[0];
+  const rent: Facet = {
+    key: "rent", label: "租金行情", pct: null, nearest: null, count: rentRef ? rentRef.kinds.reduce((n, k) => n + k.n, 0) : null,
+    detail: rentRef && whole
+      ? `${rentRef.city}${rentRef.district}：${whole.kind}每坪月租中位數 NT$${whole.medianPerPing.toLocaleString("en-US")}（樣本 ${whole.n} 筆，實價登錄）`
+      : "未說明：這個地點的行政區或實價登錄樣本不足，無法提供行情參考",
   };
+  const na = (key: Facet["key"], label: string, why = "週邊資料暫時無法取得"): Facet => ({
+    key, label, pct: null, nearest: null, count: null, detail: `未說明：${why}`,
+  });
   if (!places) {
-    const na = (key: Facet["key"], label: string): Facet => ({ key, label, pct: null, nearest: null, count: null, detail: "未說明：週邊資料暫時無法取得" });
-    return [na("amenity", "生活機能"), na("quiet", "安寧度"), na("school", "學區"), na("medical", "醫療"), na("parking", "停車"), na("disamenity", "嫌惡設施"), flood];
+    return [na("amenity", "生活機能"), na("quiet", "安寧度"), na("school", "學校"), na("medical", "醫療"), na("parking", "停車"), na("disamenity", "嫌惡設施"), rent, flood];
   }
+  const g = places.groups ?? { near: true, mid: true, far: true };
+  const groupNa = (key: Facet["key"], label: string): Facet => na(key, label, "週邊資料暫時無法取得（部分查詢失敗），可以重新分析周邊再試");
   const s = places.summary;
   const near = (cat: string): number | null => s[cat]?.nearest?.distance ?? null;
   const cnt = (cat: string): number => s[cat]?.count ?? 0;
-  const pctOf = (v: number): number => round(Math.min(100, Math.max(0, v)));
+  const pctOf = (v: number): number => round(clamp(v, 0, 100));
+  const ds = (d: number | null, full: number, zero: number): number => pctOf(distScore(d, full, zero) * 100);
+  const minOf = (ds_: (number | null)[]): number | null => { const v = ds_.filter((d): d is number => d != null); return v.length ? Math.min(...v) : null; };
 
-  const amenity: Facet = {
+  /* 生活機能（已驗證評分；子項佔比 = 子項分數） */
+  const amenity: Facet = !g.near || !g.mid ? groupNa("amenity", "生活機能") : {
     key: "amenity", label: "生活機能", pct: places.amenity.score, nearest: near("convenience"), count: null,
     detail: `最近超商 ${fmtDist(near("convenience"))}・500 公尺內餐飲 ${cnt("food")} 間・最近公車站 ${fmtDist(near("bus"))}`,
+    subs: [
+      { label: "超商", pct: places.amenity.parts["convenience"] ?? 0, nearest: near("convenience"), count: cnt("convenience") },
+      { label: "市場／超市", pct: places.amenity.parts["fresh"] ?? 0, nearest: near("fresh"), count: cnt("fresh") },
+      { label: "交通", pct: places.amenity.parts["transit"] ?? 0, nearest: minOf([near("metro"), near("train"), near("bus")]), count: cnt("metro") + cnt("train") + cnt("bus") },
+      { label: "餐飲", pct: places.amenity.parts["food"] ?? 0, nearest: near("food"), count: cnt("food"), note: "500 公尺內 20 間為滿分" },
+      { label: "藥局／診所", pct: places.amenity.parts["health"] ?? 0, nearest: near("health"), count: cnt("health") },
+      { label: "公園", pct: places.amenity.parts["park"] ?? 0, nearest: near("park"), count: cnt("park") },
+      { label: "洗衣店", pct: places.amenity.parts["laundry"] ?? 0, nearest: near("laundry"), count: cnt("laundry") },
+    ],
   };
-  const quiet: Facet = {
+
+  /* 安寧度（已驗證評分；子項 = 100 − 該來源扣分） */
+  const quiet: Facet = !g.near || !g.mid ? groupNa("quiet", "安寧度") : {
     key: "quiet", label: "安寧度", pct: places.quiet.score, nearest: places.quiet.sources[0]?.distance ?? null, count: places.quiet.sources.length,
     detail: places.quiet.sources.length
       ? `${places.quiet.sources.length} 個噪音來源，最近的是${places.quiet.sources[0]?.label ?? ""} ${fmtDist(places.quiet.sources[0]?.distance)}`
       : "附近沒有找到明顯的噪音來源（鐵道、主幹道、酒吧、宮廟、加油站、工業區）",
+    subs: places.quiet.sources.map((x): FacetSub => ({
+      label: x.label, pct: 100 - x.penalty, nearest: x.distance, count: null, note: `扣 ${x.penalty} 分：${x.why}`,
+    })),
   };
-  const schoolNear = [near("school"), near("kindergarten")].filter((d): d is number => d != null);
-  const school: Facet = {
-    key: "school", label: "學區", pct: pctOf(distScore(schoolNear.length ? Math.min(...schoolNear) : null, 300, 1000) * 100),
-    nearest: schoolNear.length ? Math.min(...schoolNear) : null, count: cnt("school") + cnt("kindergarten"),
-    detail: `最近學校 ${s["school"]?.nearest?.name ?? "國中小學"} ${fmtDist(near("school"))}・最近幼兒園 ${fmtDist(near("kindergarten"))}・800 公尺內共 ${cnt("school") + cnt("kindergarten")} 間`,
+
+  /* 學校（企劃書 7.3：只評距離，級別加權） */
+  const schoolCats = ["school_elem", "school_junior", "school_senior", "school", "kindergarten"] as const;
+  const schoolCount = schoolCats.reduce((n, c) => n + cnt(c), 0);
+  const schoolNearestCat = schoolCats
+    .map((c) => ({ cat: c, d: near(c), name: s[c]?.nearest?.name ?? null }))
+    .filter((x) => x.d != null)
+    .sort((a, b) => (a.d ?? 0) - (b.d ?? 0))[0];
+  const school: Facet = !g.mid ? groupNa("school", "學校") : {
+    key: "school", label: "學校",
+    pct: pctOf(100 * (
+      0.40 * distScore(near("school_elem"), 300, 1000)
+      + 0.30 * distScore(near("school_junior"), 500, 1500)
+      + 0.20 * distScore(near("kindergarten"), 300, 800)
+      + 0.10 * distScore(near("school_senior"), 800, 2000)
+    )),
+    nearest: minOf(schoolCats.map((c) => near(c))),
+    count: schoolCount,
+    detail: schoolCount
+      ? `最近的是 ${schoolNearestCat?.name ?? "學校"} ${fmtDist(schoolNearestCat?.d)}・附近共 ${schoolCount} 間學校與幼兒園。${SCHOOL_NOTE}`
+      : `查詢範圍內查無學校（OSM）。${SCHOOL_NOTE}`,
+    subs: [
+      { label: "國小", pct: ds(near("school_elem"), 300, 1000), nearest: near("school_elem"), count: cnt("school_elem") },
+      { label: "國中", pct: ds(near("school_junior"), 500, 1500), nearest: near("school_junior"), count: cnt("school_junior") },
+      { label: "幼兒園", pct: ds(near("kindergarten"), 300, 800), nearest: near("kindergarten"), count: cnt("kindergarten") },
+      { label: "高中職", pct: ds(near("school_senior"), 800, 2000), nearest: near("school_senior"), count: cnt("school_senior") },
+    ],
   };
-  const medical: Facet = {
-    key: "medical", label: "醫療", pct: places.amenity.parts["health"] ?? 0,
-    nearest: near("health"), count: cnt("health"),
-    detail: s["hospital"]
-      ? `最近醫院 ${s["hospital"].nearest.name ?? "醫院"} ${fmtDist(s["hospital"].nearest.distance)}・最近藥局／診所 ${fmtDist(near("health"))}`
-      : `最近藥局／診所 ${fmtDist(near("health"))}・查詢範圍內沒有醫院`,
+
+  /* 醫療（企劃書 7.3） */
+  const medical: Facet = !g.near || !g.far ? groupNa("medical", "醫療") : {
+    key: "medical", label: "醫療",
+    pct: pctOf(100 * (
+      0.40 * distScore(near("clinic"), 300, 1000)
+      + 0.25 * distScore(near("pharmacy"), 200, 800)
+      + 0.35 * distScore(near("hospital"), 1000, 3000)
+    )),
+    nearest: minOf([near("clinic"), near("pharmacy"), near("hospital")]),
+    count: cnt("clinic") + cnt("pharmacy") + cnt("hospital"),
+    detail: `最近診所 ${fmtDist(near("clinic"))}・最近藥局 ${fmtDist(near("pharmacy"))}・最近醫院 ${s["hospital"] ? `${s["hospital"].nearest.name ?? "醫院"} ${fmtDist(near("hospital"))}` : "3 公里內沒有醫院"}`,
+    subs: [
+      { label: "診所", pct: ds(near("clinic"), 300, 1000), nearest: near("clinic"), count: cnt("clinic") },
+      { label: "藥局", pct: ds(near("pharmacy"), 200, 800), nearest: near("pharmacy"), count: cnt("pharmacy") },
+      { label: "醫院", pct: ds(near("hospital"), 1000, 3000), nearest: near("hospital"), count: cnt("hospital") },
+    ],
   };
-  const parking: Facet = {
-    key: "parking", label: "停車", pct: pctOf(distScore(near("parking"), 200, 800) * 100),
+
+  /* 停車（企劃書 7.3：最近距離與 300 公尺內數量各半） */
+  const parkingSample = s["parking"]?.sample ?? [];
+  const parkingNear300 = parkingSample.filter((x) => x.distance <= 300).length;
+  const parking: Facet = !g.near ? groupNa("parking", "停車") : {
+    key: "parking", label: "停車",
+    pct: pctOf(0.5 * distScore(near("parking"), 100, 500) * 100 + 0.5 * clamp(parkingNear300 / 5, 0, 1) * 100),
     nearest: near("parking"), count: cnt("parking"),
-    detail: cnt("parking") ? `最近停車場 ${s["parking"]?.nearest?.name ?? "停車場"} ${fmtDist(near("parking"))}・600 公尺內共 ${cnt("parking")} 處` : "600 公尺內沒有找到停車場",
+    detail: cnt("parking")
+      ? `最近停車場 ${s["parking"]?.nearest?.name ?? "停車場"} ${fmtDist(near("parking"))}・附近共 ${cnt("parking")} 處。社區自有車位、車位配比無法由本服務得知`
+      : "查詢範圍內查無公共停車場（OSM）。社區自有車位、車位配比無法由本服務得知",
+    subs: [
+      { label: "最近停車場", pct: ds(near("parking"), 100, 500), nearest: near("parking"), count: cnt("parking") },
+      { label: "300 公尺內數量", pct: pctOf(clamp(parkingNear300 / 5, 0, 1) * 100), nearest: null, count: parkingNear300, note: "5 處為滿分" },
+    ],
   };
-  const disCats: [string, string][] = [["fuel", "加油站"], ["funeral", "殯儀館／葬儀社"], ["substation", "變電所"], ["cemetery", "墓園"]];
-  const disHits = disCats
-    .map(([cat, label]) => ({ cat, label, d: near(cat), n: cnt(cat) }))
+
+  /* 嫌惡設施（企劃書 7.3：從 100 起扣，同類只扣最嚴重一階） */
+  const disDef: { cat: string; label: string; tiers: [number, number][] }[] = [
+    { cat: "funeral", label: "殯葬設施", tiers: [[150, 30], [300, 15]] },
+    { cat: "cemetery", label: "墓園", tiers: [[200, 30], [400, 15]] },
+    { cat: "substation", label: "變電所", tiers: [[50, 15], [150, 8]] },
+    { cat: "fuel", label: "加油站", tiers: [[100, 15], [200, 8]] },
+  ];
+  const disSubs: FacetSub[] = disDef.map(({ cat, label, tiers }) => {
+    const d = near(cat);
+    const penalty = d == null ? 0 : (tiers.find(([within]) => d <= within)?.[1] ?? 0);
+    return { label, pct: 100 - penalty, nearest: d, count: cnt(cat), note: penalty ? `扣 ${penalty} 分` : d == null ? "範圍內查無（OSM）" : "距離夠遠，不扣分" };
+  });
+  const disTotal = disSubs.reduce((sum, x) => sum + (100 - (x.pct ?? 100)), 0);
+  const disHits = disDef
+    .map(({ cat, label }) => ({ label, d: near(cat) }))
     .filter((x) => x.d != null)
     .sort((a, b) => (a.d ?? 0) - (b.d ?? 0));
-  const disNearest = disHits[0]?.d ?? null;
-  const disamenity: Facet = {
-    key: "disamenity", label: "嫌惡設施", pct: disNearest == null ? 100 : pctOf((1 - distScore(disNearest, 100, 1000)) * 100),
-    nearest: disNearest, count: disHits.reduce((n, x) => n + x.n, 0),
+  const disamenity: Facet = !g.near || !g.mid ? groupNa("disamenity", "嫌惡設施") : {
+    key: "disamenity", label: "嫌惡設施", pct: pctOf(100 - disTotal),
+    nearest: disHits[0]?.d ?? null, count: disDef.reduce((n, x) => n + cnt(x.cat), 0),
     detail: disHits.length
-      ? disHits.map((x) => `${x.label} ${fmtDist(x.d)}`).join("・")
-      : "查詢範圍（1 公里）內沒有找到加油站、殯葬、變電所、墓園",
+      ? `${disHits.map((x) => `${x.label} ${fmtDist(x.d)}`).join("・")}。距離門檻是本服務的參考值，非法規標準`
+      : "查詢範圍內沒有找到加油站、殯葬設施、變電所、墓園（OSM）",
+    subs: disSubs,
   };
-  return [amenity, quiet, school, medical, parking, disamenity, flood];
+
+  return [amenity, quiet, school, medical, parking, disamenity, rent, flood];
 }
 
 async function resolvePlace(input: { selection?: SelectionInput; query?: string }, deps: LocationDeps): Promise<PlaceInfo> {
@@ -110,10 +199,11 @@ async function resolvePlace(input: { selection?: SelectionInput; query?: string 
     if (!(sel.lat >= 21.5 && sel.lat <= 26.5 && sel.lng >= 118 && sel.lng <= 123)) {
       throw new AppError("BAD_INPUT", "這個地點不在臺灣範圍內");
     }
+    const precision = sel.precision ?? (sel.approx ? "road" : "exact");
     return {
       name: sel.name, displayName: sel.displayName ?? null,
       city: sel.city ?? null, district: sel.district ?? null, road: sel.road ?? null,
-      lat: sel.lat, lng: sel.lng, approx: sel.approx,
+      lat: sel.lat, lng: sel.lng, approx: precision !== "exact", precision,
     };
   }
   const query = (input.query ?? "").trim();
@@ -122,35 +212,50 @@ async function resolvePlace(input: { selection?: SelectionInput; query?: string 
   const hits = await deps.search(query).catch(() => [] as GeoSuggestion[]);
   const first = hits[0];
   if (first) {
-    return { name: first.label, displayName: first.displayName, city: first.city, district: first.district, road: first.road, lat: first.lat, lng: first.lng, approx: first.approx };
+    const precision = first.approx ? "road" : "exact";
+    return { name: first.label, displayName: first.displayName, city: first.city, district: first.district, road: first.road, lat: first.lat, lng: first.lng, approx: first.approx, precision };
   }
   const parsed = parseCityDistrict(query);
   const g = await deps.geocode({ city: parsed.city, district: parsed.district, road: null, address: query }).catch(() => null);
   if (g) {
-    return { name: query, displayName: null, city: parsed.city, district: parsed.district, road: null, lat: g.lat, lng: g.lng, approx: true };
+    const rest = query.replace(parsed.city ?? "", "").replace(parsed.district ?? "", "").trim();
+    const precision: "road" | "district" = rest ? "road" : "district";
+    return { name: query, displayName: null, city: parsed.city, district: parsed.district, road: null, lat: g.lat, lng: g.lng, approx: true, precision };
   }
-  throw new AppError("NOT_FOUND", "找不到這個地點。換個打法試試（例如加上縣市或路段），或直接打附近的路名、地標。");
+  throw new AppError("NOT_FOUND", "找不到這個地點。換個打法試試（例如加上縣市或路段），或直接打附近的路名或行政區。");
+}
+
+/** 行政區／路段缺漏時以座標反查補上（租金行情需要行政區對上實價登錄欄位） */
+async function fillAdmin(place: PlaceInfo, deps: LocationDeps): Promise<PlaceInfo> {
+  if (!deps.reverse || (place.city && place.district)) return place;
+  const rev = await deps.reverse(place.lat, place.lng).catch(() => null);
+  if (!rev) return place;
+  return { ...place, city: place.city ?? rev.city, district: place.district ?? rev.district, road: place.road ?? rev.road };
 }
 
 export async function buildLocationCard(input: { selection?: SelectionInput; query?: string }, deps: LocationDeps): Promise<{ card: LocationCard; reused: boolean }> {
-  const place = await resolvePlace(input, deps);
+  const place = await fillAdmin(await resolvePlace(input, deps), deps);
   const sourceId = `${place.lat.toFixed(4)},${place.lng.toFixed(4)}`;
   const cached = await deps.store.findRecent("place", sourceId);
   if (cached) return { card: cached, reused: true };
 
   const notes: string[] = [];
-  if (place.approx) notes.push("這是約略位置（路段或地區中心），週邊數字以該點計算；補上詳細地址可以修正。");
+  if (place.approx) notes.push("這是約略位置，週邊數字以該點計算；補上詳細地址可以修正。");
   let places: Places | null = null;
   let placesError: string | null = null;
   try {
     const raw = await deps.fetchPlaces(place.lat, place.lng);
     places = { ...raw, approxLocation: place.approx };
+    if (raw.groups && (!raw.groups.near || !raw.groups.mid || !raw.groups.far)) {
+      notes.push("週邊資料有一部分查詢失敗，相關面向先標示未說明，可以重新分析周邊再試。");
+    }
+    if (raw.truncated) notes.push("這一帶的週邊資料量過大，可能不完整。");
   } catch (e) {
     placesError = e instanceof Error ? e.message : "週邊資料暫時查不到";
     notes.push(`週邊分析暫時無法使用：${placesError}`);
   }
   const rentRef = place.city && place.district ? deps.rentIndex.districtReference(place.city, place.district) : null;
-  const draft: LocationCardDraft = { place, places, facets: buildFacets(places), rentRef, notes, placesError };
+  const draft: LocationCardDraft = { place, places, facets: buildFacets(places, rentRef), rentRef, notes, placesError };
   return { card: await deps.store.save(draft), reused: false };
 }
 
@@ -162,13 +267,15 @@ export async function refineLocationCard(card: LocationCard, address: string, de
   const first = hits[0];
   let place: PlaceInfo;
   if (first) {
-    place = { ...card.place, displayName: first.displayName, city: first.city ?? card.place.city, district: first.district ?? card.place.district, road: first.road ?? card.place.road, lat: first.lat, lng: first.lng, approx: first.approx };
+    const precision = first.approx ? "road" : "exact";
+    place = { ...card.place, displayName: first.displayName, city: first.city ?? card.place.city, district: first.district ?? card.place.district, road: first.road ?? card.place.road, lat: first.lat, lng: first.lng, approx: first.approx, precision };
   } else {
     const parsed = parseCityDistrict(q);
     const g = await deps.geocode({ city: card.place.city ?? parsed.city, district: card.place.district ?? parsed.district, road: null, address: q }).catch(() => null);
     if (!g) throw new AppError("NOT_FOUND", "用這個地址還是找不到位置，再換個打法試試（例如只打路段）。");
-    place = { ...card.place, lat: g.lat, lng: g.lng, approx: true };
+    place = { ...card.place, lat: g.lat, lng: g.lng, approx: true, precision: "road" };
   }
+  place = await fillAdmin(place, deps);
   let places: Places | null = null;
   let placesError: string | null = null;
   try {
@@ -179,20 +286,20 @@ export async function refineLocationCard(card: LocationCard, address: string, de
   }
   const rentRef = place.city && place.district ? deps.rentIndex.districtReference(place.city, place.district) : card.rentRef;
   const notes = card.notes.filter((n) => !n.startsWith("這是約略位置"));
-  if (place.approx) notes.unshift("這是約略位置（路段或地區中心），週邊數字以該點計算；補上詳細地址可以修正。");
-  const updated: LocationCard = { ...card, place, places, facets: buildFacets(places), rentRef, notes, placesError };
+  if (place.approx) notes.unshift("這是約略位置，週邊數字以該點計算；補上詳細地址可以修正。");
+  const updated: LocationCard = { ...card, place, places, facets: buildFacets(places, rentRef), rentRef, notes, placesError };
   return deps.store.update(updated);
 }
 
-/** 週邊分析當時失敗的卡片，重新查詢週邊並重算面向 */
+/** 週邊分析失敗（全部或單組）的卡片，重新查詢週邊並重算面向 */
 export async function refreshLocationPlaces(card: LocationCard, deps: LocationDeps): Promise<LocationCard> {
   let raw: Places;
   try { raw = await deps.fetchPlaces(card.place.lat, card.place.lng); }
   catch (e) { throw new AppError("PLACES_UNAVAILABLE", e instanceof Error ? e.message : "週邊資料暫時查不到", 502); }
   const places: Places = { ...raw, approxLocation: card.place.approx };
   const updated: LocationCard = {
-    ...card, places, facets: buildFacets(places), placesError: null,
-    notes: (card.notes ?? []).filter((n) => !n.startsWith("週邊分析暫時無法使用")),
+    ...card, places, facets: buildFacets(places, card.rentRef), placesError: null,
+    notes: (card.notes ?? []).filter((n) => !n.startsWith("週邊分析暫時無法使用") && !n.startsWith("週邊資料有一部分查詢失敗")),
   };
   return deps.store.update(updated);
 }

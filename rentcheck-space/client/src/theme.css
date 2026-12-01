@@ -18,19 +18,21 @@
   --text-3xl--line-height: 36px;
 }
 
-/* 地點健檢設計色票：暖灰紙底、深藍墨字、橘紅強調色（無紫色） */
+/* 地點健檢設計色票（企劃書 8.2）：暖灰底 #F4F1EC、深藍字 #16233B、橘紅強調 #E4572E／文字用 #C8402A（絕對不用紫色） */
 :root {
   color-scheme: light dark;
-  --bg: #f3f0e9;
-  --surface: #fffdf8;
-  --surface-2: #ece8de;
-  --text: #1c2e3e;
-  --navy: #1d3a5f;
-  --dim: #5f6e7a;
-  --border: #ddd7c9;
-  --accent: #d9480f;
+  --bg: #f4f1ec;
+  --surface: #fcfaf6;
+  --surface-2: #eae5dd;
+  --text: #16233b;
+  --navy: #16233b;
+  --dim: #5b6475;
+  --border: #d8d2c8;
+  --accent: #e4572e;
+  --accent-text: #c8402a;
   --accent-ink: #ffffff;
   --accent-soft: #fbe9df;
+  --na: #8a8f9a;
   --ok: #17713a;
   --ok-soft: #e1f3e8;
   --warn: #9a5a06;
@@ -52,12 +54,14 @@
     --surface: #18222c;
     --surface-2: #1f2b38;
     --text: #e9edf1;
-    --navy: #9db8d6;
+    --navy: #b9c9dd;
     --dim: #98a5b1;
     --border: #2b3947;
     --accent: #ff7a45;
+    --accent-text: #ff9d78;
     --accent-ink: #23100a;
     --accent-soft: #3a2417;
+    --na: #8a8f9a;
     --ok: #6fd391;
     --ok-soft: #17301f;
     --warn: #f0b560;
@@ -93,15 +97,15 @@
 .lc-btn:disabled { opacity: 0.6; }
 .lc-btn.small { min-height: 44px; padding: 0 16px; font-size: 0.92rem; }
 @media (hover: hover) {
-  .lc-btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+  .lc-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
   .lc-lift:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 }
 .lc-btn:active { transform: translateY(0) scale(0.99); }
 .lc-lift { transition: transform 0.15s ease, box-shadow 0.15s ease; }
 
 .lc-input {
-  width: 100%; min-height: 52px; padding: 12px 16px;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text);
+  width: 100%; min-height: 56px; padding: 12px 16px;
+  border: 1px solid var(--navy); border-radius: 8px; background: var(--surface); color: var(--text);
   font-size: 1rem;
 }
 .lc-input:focus-visible, .lc-btn:focus-visible, summary:focus-visible, a:focus-visible, .lc-suggest-item:focus-visible {
@@ -141,20 +145,30 @@
 }
 @media (hover: hover) { .lc-suggest-item:hover { background: var(--surface-2); } }
 .lc-suggest-item .nm { font-weight: 700; }
-.lc-suggest-item .tp { color: var(--accent); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.lc-suggest-item { min-height: 56px; }
+.lc-suggest-item.active { background: var(--surface-2); }
+.lc-suggest-item .tp { color: var(--accent-text); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 .lc-suggest-item .ad { grid-column: 1 / -1; color: var(--dim); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 面向佔比：大數字＋細條 */
-.lc-facet { padding: 16px 0; border-bottom: 1px solid var(--border); }
-.lc-facet:last-child { border-bottom: 0; }
-.lc-facet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.lc-facet-name { font-weight: 800; font-size: 1.02rem; color: var(--navy); }
-.lc-facet-pct { font-size: 2rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
-.lc-facet-pct small { font-size: 1rem; font-weight: 700; color: var(--dim); margin-left: 2px; }
-.lc-facet-pct.na { font-size: 1.15rem; color: var(--dim); }
-.lc-bar { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
-.lc-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.6s ease; }
-.lc-facet-detail { color: var(--dim); font-size: 0.9rem; margin-top: 8px; }
+/* 報告面向（企劃書 8.5）：分隔線分段、不是卡片格子；桌機左 1/3 名稱與大數字、右 2/3 細條 */
+.lc-facet { padding: 28px 0; border-top: 1px solid var(--border); }
+.lc-facet-name { font-weight: 600; font-size: 1.375rem; color: var(--navy); line-height: 1.3; }
+.lc-facet-pct { font-size: 64px; line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; margin-top: 6px; }
+.lc-facet-pct small { font-size: 1.4rem; font-weight: 700; color: var(--dim); margin-left: 2px; }
+.lc-facet-pct.na { font-size: 1.6rem; color: var(--na); font-style: italic; }
+@media (max-width: 599px) { .lc-facet-pct { font-size: 48px; } }
+.lc-facet-meta { color: var(--dim); font-size: 0.92rem; margin-top: 8px; }
+.lc-bar { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.lc-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.lc-facet-detail { color: var(--dim); font-size: 0.95rem; margin-top: 8px; }
+
+/* 子項細條：名稱｜條｜佔比與最近距離・數量 */
+.lc-subrow { display: grid; grid-template-columns: 5.6em 1fr auto; gap: 4px 12px; align-items: center; padding: 7px 0; }
+.lc-subrow .nm { font-weight: 600; font-size: 0.95rem; }
+.lc-subrow .rt { text-align: right; font-size: 0.88rem; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lc-subrow .rt b { color: var(--text); font-size: 0.98rem; }
+.lc-subrow .nt { grid-column: 1 / -1; color: var(--dim); font-size: 0.82rem; margin-top: -2px; }
+@media (max-width: 599px) { .lc-subrow { grid-template-columns: 4.8em 1fr auto; } .lc-subrow .rt { white-space: normal; } }
 
 /* 週邊清單 */
 .lc-place { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px dashed var(--border); }
@@ -195,7 +209,11 @@
 /* 載入 */
 .lc-spinner { width: 44px; height: 44px; margin: 0 auto 18px; border-radius: 50%; border: 4px solid var(--accent-soft); border-top-color: var(--accent); animation: lc-spin 0.9s linear infinite; }
 @keyframes lc-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .lc-spinner { animation-duration: 3s; } .lc-bar > i { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lc-spinner { animation-duration: 3s; }
+  .lc-btn, .lc-lift, .lc-facet-body { transition: none; }
+  .lc-btn:hover, .lc-lift:hover { transform: none; }
+}
 
 /* 比較（桌機／平板表格） */
 .lc-cmp-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
@@ -206,7 +224,7 @@ table.lc-cmp { border-collapse: separate; border-spacing: 0; width: 100%; min-wi
 .lc-cmp tr:last-child th, .lc-cmp tr:last-child td { border-bottom: 0; }
 .lc-cmp .num { font-variant-numeric: tabular-nums; }
 .lc-cmp td.best { background: var(--accent-soft); }
-.lc-cmp td.best .val { font-weight: 800; color: var(--accent); }
+.lc-cmp td.best .val { font-weight: 800; color: var(--accent-text); }
 .lc-best-tag { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: 0.72rem; font-weight: 800; vertical-align: 2px; }
 
 /* 比較（手機堆疊） */
@@ -214,7 +232,36 @@ table.lc-cmp { border-collapse: separate; border-spacing: 0; width: 100%; min-wi
 .lc-stack-group:last-child { border-bottom: 0; }
 .lc-stack-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; padding: 7px 10px; border-radius: 10px; }
 .lc-stack-row.best { background: var(--accent-soft); }
-.lc-stack-row.best .val { font-weight: 800; color: var(--accent); }
+.lc-stack-row.best .val { font-weight: 800; color: var(--accent-text); }
+
+/* 面向展開（點開看明細） */
+.lc-facet-toggle {
+  display: block; width: 100%; text-align: left; background: transparent; border: 0;
+  padding: 0; cursor: pointer; color: inherit; font: inherit;
+}
+.lc-facet-toggle .lc-bar { display: block; }
+.lc-facet-toggle:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: 8px; }
+.lc-facet-more { display: inline-block; margin-top: 10px; padding: 6px 0; font-size: 0.92rem; font-weight: 700; color: var(--accent-text); background: transparent; border: 0; cursor: pointer; min-height: 44px; }
+.lc-facet-body { margin-top: 6px; border-top: 1px dashed var(--border); padding-top: 12px; transition: opacity 0.2s ease; }
+
+/* 明細清單（學校／店家／設施：名稱＋距離） */
+.lc-detail-group { padding: 6px 0 10px; }
+.lc-detail-title { font-size: 0.95rem; font-weight: 800; color: var(--navy); margin-bottom: 2px; }
+.lc-detail-title span { color: var(--dim); font-weight: 600; font-size: 0.82rem; margin-left: 8px; }
+.lc-detail-list { list-style: none; margin: 0; padding: 0; }
+.lc-detail-list li {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline;
+  padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 0.93rem;
+}
+.lc-detail-list li:last-child { border-bottom: 0; }
+.lc-detail-list .dist { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 比較頁明細按鈕與展開列 */
+.lc-cmp-more {
+  display: block; margin-top: 4px; padding: 2px 0; background: transparent; border: 0;
+  color: var(--accent-text); font-size: 0.8rem; font-weight: 700; cursor: pointer; white-space: nowrap; min-height: 44px;
+}
+.lc-cmp-detail-row td { background: var(--surface-2); }
 
 .lc-toast {
   position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);

@@ -7,7 +7,8 @@ import * as schema from "./schema";
 import { AppError } from "./lib/errors";
 import { buildLocationCard, refineLocationCard, refreshLocationPlaces, type LocationDeps, type LocationStoreLike } from "./lib/card";
 import { fetchPlaces } from "./lib/places";
-import { geocodeRoad, searchPlaces } from "./lib/nominatim";
+import { geocodeRoad, reverseGeocode, searchPlaces } from "./lib/nominatim";
+import { resolveGooglePlace, searchGooglePlaces } from "./lib/google";
 import { rentIndex } from "./lib/market";
 import type { LocationCard, LocationCardDraft } from "./lib/types";
 
@@ -37,11 +38,15 @@ class RateLimiter {
 const createLimiter = new RateLimiter(30, 3600_000);
 const searchLimiter = new RateLimiter(120, 3600_000);
 
-/** 舊版租屋卡的 payload 形狀不同，一律視為不存在，避免新前端讀到舊格式 */
+/**
+ * 舊版卡片的 payload 形狀不同，一律視為不存在，避免新前端讀到舊格式：
+ * 企劃書 v2 格式的辨識特徵是 facets 含 rent 面向（舊格式與更早的租屋卡都沒有）。
+ */
 function asLocationCard(payload: string): LocationCard | null {
   try {
     const parsed = JSON.parse(payload) as LocationCard;
     if (!parsed || typeof parsed !== "object" || !("place" in parsed) || !("facets" in parsed)) return null;
+    if (!Array.isArray(parsed.facets) || !parsed.facets.some((f) => f?.key === "rent")) return null;
     return parsed;
   } catch { return null; }
 }
@@ -98,6 +103,7 @@ function makeDeps(ctx: Ctx): LocationDeps {
     fetchPlaces: (lat, lng) => fetchPlaces(lat, lng),
     search: (q) => searchPlaces(q),
     geocode: (q) => geocodeRoad(q),
+    reverse: (lat, lng) => reverseGeocode(lat, lng),
     store: makeStore(ctx),
   };
 }
@@ -118,6 +124,7 @@ const selectionSchema = z.object({
   district: z.string().max(10).nullish(),
   road: z.string().max(40).nullish(),
   approx: z.boolean(),
+  precision: z.enum(["exact", "road", "district"]).optional(),
 });
 
 const suggestionSchema = z.object({
@@ -130,6 +137,7 @@ const suggestionSchema = z.object({
   district: z.string().nullable(),
   road: z.string().nullable(),
   approx: z.boolean(),
+  placeId: z.string().nullable(),
 });
 
 const healthResponse = z.object({
@@ -151,12 +159,42 @@ export const Actions = {
   }),
 
   searchPlaces: defineAction({
-    description: "依使用者輸入的文字搜尋地點建議（社區、地址、路名、地標、捷運站名皆可），供搜尋框下拉清單使用。",
-    request: z.object({ q: z.string().min(1).max(100) }),
-    response: z.object({ suggestions: z.array(suggestionSchema) }),
-    async handler(_ctx, args): Promise<{ suggestions: z.infer<typeof suggestionSchema>[] }> {
-      if (!searchLimiter.take("search")) return { suggestions: [] };
-      return { suggestions: await searchPlaces(args.q) };
+    description: "依使用者輸入的文字搜尋地點建議（社區、地址、路名、地標、捷運站名皆可），供搜尋框下拉清單使用。帶 googleKey 時優先用 Google Maps 模糊搜尋，失敗或無結果時退回 OpenStreetMap（Nominatim），並以 engine 回報實際使用的來源。",
+    request: z.object({ q: z.string().min(1).max(100), googleKey: z.string().max(200).optional() }),
+    response: z.object({
+      suggestions: z.array(suggestionSchema),
+      engine: z.enum(["google", "nominatim"]),
+      googleError: z.string().nullable(),
+    }),
+    async handler(_ctx, args): Promise<{ suggestions: z.infer<typeof suggestionSchema>[]; engine: "google" | "nominatim"; googleError: string | null }> {
+      if (!searchLimiter.take("search")) return { suggestions: [], engine: "nominatim", googleError: null };
+      if (args.q.trim().length < 2) return { suggestions: [], engine: args.googleKey ? "google" : "nominatim", googleError: null }; // 最少 2 個字才查（企劃書 6.3）
+      const key = args.googleKey?.trim();
+      if (key) {
+        let googleError: string | null = null;
+        try {
+          const hits = await searchGooglePlaces(key, args.q);
+          if (hits.length) return { suggestions: hits, engine: "google", googleError: null };
+        } catch (e) {
+          googleError = e instanceof Error ? e.message : "Google 搜尋失敗";
+        }
+        return { suggestions: await searchPlaces(args.q), engine: "nominatim", googleError };
+      }
+      return { suggestions: await searchPlaces(args.q), engine: "nominatim", googleError: null };
+    },
+  }),
+
+  resolveGooglePlace: defineAction({
+    description: "把使用者選定的 Google Maps 建議（placeId）解析成精確座標與地址組成，供 createCard 的 selection 使用。",
+    request: z.object({ placeId: z.string().min(1).max(300), googleKey: z.string().min(10).max(200) }),
+    response: z.object({ selection: selectionSchema }),
+    async handler(_ctx, args): Promise<{ selection: z.infer<typeof selectionSchema> }> {
+      if (!searchLimiter.take("search")) throw new Error("查詢太頻繁，請稍後再試");
+      try {
+        return { selection: await resolveGooglePlace(args.googleKey.trim(), args.placeId) };
+      } catch (e) {
+        throw toUserError(e);
+      }
     },
   }),
 
@@ -211,14 +249,16 @@ export const Actions = {
   }),
 
   refreshPlaces: defineAction({
-    description: "為週邊分析失敗的地點卡重新查詢 OpenStreetMap 週邊資料並重算面向佔比。",
+    description: "為週邊分析失敗（全部或單組查詢失敗）的地點卡重新查詢 OpenStreetMap 週邊資料並重算面向佔比。",
     request: z.object({ id: z.string().max(20) }),
     response: z.object({ card: z.any() }),
     async handler(ctx, args) {
       const deps = makeDeps(ctx);
       const card = await deps.store.get(args.id);
       if (!card) throw new Error("找不到這張卡片");
-      if (card.places) return { card }; // 已有週邊資料，不重複查詢
+      const grp = card.places?.groups;
+      const incomplete = !card.places || (grp != null && (!grp.near || !grp.mid || !grp.far));
+      if (!incomplete) return { card }; // 週邊資料完整，不重複查詢
       if (!createLimiter.take("create")) throw new Error("重試次數已達上限，請稍後再試");
       try {
         const updated = await refreshLocationPlaces(card, deps);

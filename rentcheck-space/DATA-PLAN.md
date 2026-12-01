@@ -1,5 +1,13 @@
 # Data Plan
 
+## 2026-12-02 依企劃書 v2 重建（權威規格：~/workspace/rentcheck/docs/企劃書-v2.md v2.0）
+- 演算法：生活機能／安寧度／行情比對沿用已驗證程式（7.1）；學校／醫療／停車／嫌惡設施改照 7.3 門檻與權重計分（學校以名稱分級：國小 0.40／國中 0.30／幼兒園 0.20／高中職 0.10；醫療：診所 0.40／藥局 0.25／醫院 0.35；停車：最近距離與 300m 內數量各半，排除 access=private|customers；嫌惡設施同類只扣最嚴重一階）；學校固定註明「這是距離，不是學區範圍」
+- Overpass 拆三組並行（近 ≤1000m／中 ≤1500m／遠 ≤3000m，places.ts buildQueries），單組失敗只影響依賴該組的面向（Places.groups），三組全失敗才整份標未說明；輸出達 1500 筆上限標 truncated；明細預設 8 筆可看全部（sample 仍保留最近 60 筆）
+- 搜尋：Google 改為瀏覽器直呼 Places API (New)（金鑰只存 localStorage `lc.gkey`，帶 session token，不經過伺服器、不進網址與分享連結；設定頁單一欄位＋測試並儲存＋清除，附金鑰限制說明）；無金鑰走 Nominatim 伺服器代理（最少 2 字、前端 debounce Google 0.4s／Nominatim 0.8s、伺服器每秒 1 次、查詢快取、bounded=1 限制台中範圍框）；座標反查（Nominatim reverse）補行政區／路段供租金行情對位
+- 路由改 URL hash：報告 `#/p?lat=&lng=&n=&a=`、比較 `#/compare?p=`（座標＋名稱編碼，不含金鑰）；比較清單存 localStorage `lc.cmp`（座標為主鍵，上限 4 個、第 5 個擋下並提示），可重新命名與移除；最佳標示：佔比「最佳」／距離「最近」／數量「最多」／租金中位數「最低」，平手全標、未說明不參與
+- 介面照 8.2–8.9：色票 #F4F1EC／#16233B／#E4572E（文字 #C8402A）、首屏標題 44px（手機 30px）、佔比大數字 64px（手機 48px）、搜尋框 56px、報告改分隔線分段（非卡片格子；桌機左 1/3 名稱與大數字、右 2/3 子項細條）、頁尾固定免責「資料僅供參考，不構成法律、投資或估價意見」
+- 舊行為移除：卡片分享改為網址分享（取代「複製重點」）；首頁「查過的地點」清單移除（比較清單即跨頁狀態）；伺服器 searchPlaces／resolveGooglePlace 的 googleKey 代理保留供相容，新前端不再使用（金鑰不送伺服器）
+
 ## Context provenance（2026-12-02 大改：租屋健檢 → 地點健檢）
 - `從「租屋健檢」改成「地點健檢」，不綁租屋，重點是地點的生活機能等面向`（使用者要求；確認紀錄在 ~/workspace/rentcheck/redesign-qa.md，7 題逐題確認）
 - 輸入（已確認）：搜尋框什麼都可以打（社區、地址、路名、地標、捷運站），打字跳建議清單，選了之後再精確到地址；不要整張手動表單；591 連結輸入拿掉
@@ -10,7 +18,15 @@
 - 比較（已確認）：多個地點並排比較是核心功能，標出每項最佳；不綁特定網站
 - 版型（使用者 2026-12-02 追加）：依 design-taste-frontend 原則改版——工具型頁面、首屏只有搜尋、報告式結果頁、大數字＋細條、暖灰底＋深藍字＋橘紅強調色、不用紫色；RWD 三寬度（390/768/1440）完整顯示，手機比較改上下堆疊
 
+## 2026-12-02 優化追加（使用者 01:07 回饋）
+- 搜尋改 Google Maps 模糊搜尋優先：使用者在搜尋框下方「搜尋設定」貼自己的 Google Maps API Key（只存裝置 localStorage `lc.gkey`，伺服器不保存），searchPlaces 帶金鑰時先走 Google Places API (New) Autocomplete，選定後以 resolveGooglePlace（Place Details）解析精確座標；無金鑰、Google 失敗或無結果時退回 Nominatim，並以 engine／googleError 回報實際來源，前端明示目前用哪種搜尋與申請方式（官方說明 https://cloud.google.com/docs/authentication/api-keys?hl=zh-TW ）
+- 面向改可點開看明細：places.summarize 的 sample 由最近 3 筆放寬為最近 60 筆（評分只用 count／nearest，安寧度 nightlife 密度估計仍只看最近 3 筆，評分結果不變）；前端每個面向與比較頁每一列都可展開完整清單（學校／幼兒園、超商／餐飲／市場／交通、醫院／藥局／診所、停車場、嫌惡設施分類、租金各類型中位數與樣本數）
+
 ## Tested sources
+### Google Places API (New)（使用者自備金鑰，模糊搜尋）
+**Used by**: searchPlaces（帶 googleKey 時優先）/ resolveGooglePlace actions（server/src/lib/google.ts）
+**Processing**: Autocomplete POST places.googleapis.com/v1/places:autocomplete（languageCode zh-TW、regionCode TW、locationBias 台中 50km 圈）；建議帶 placeId，選定後 GET places/{placeId} 取 location／addressComponents 組出縣市（administrative_area_level_1，台→臺正規化）、行政區（level_3／level_2／locality 中以區鄉鎮市結尾者）、路段（route）；金鑰錯誤（400/403）回友善訊息並退回 Nominatim
+
 ### Nominatim 地名搜尋（建議清單＋退路地理編碼）
 **Used by**: searchPlaces / createCard / refineCard actions
 **Test command**: 沿用先前實測 `bun /tmp/probenom.ts`（q=臺中市西屯區台灣大道三段 → 24.1651914,120.6450778）；搜尋端點同主機同節流（每秒 1 次）
