@@ -33,7 +33,21 @@ const picks = () => store.get('rc.pick', []);
 function saveCard(card) {
   const l = card.listing;
   const entry = { id: card.id, title: `${l.district ?? ''}${l.road ?? ''} ${l.kind ?? ''}`.trim() || '房源', rent: l.rent, score: card.scores.total, at: card.createdAt };
-  store.set('rc.cards', [entry, ...savedCards().filter((c) => c.id !== card.id)].slice(0, 30));
+  const list = [entry, ...savedCards().filter((c) => c.id !== card.id)];
+  store.set('rc.cards', list.slice(0, 30));
+  // 完整卡片也存一份在這台裝置；超出清單的舊卡片一併清掉
+  store.set(`rc.full.${card.id}`, card);
+  for (const old of list.slice(30)) { try { localStorage.removeItem(`rc.full.${old.id}`); } catch { /* 忽略 */ } }
+}
+const localCard = (id) => store.get(`rc.full.${id}`, null);
+
+/** 先向伺服器取卡片；伺服器上已經沒有時，改用裝置保存的版本 */
+async function loadCard(id) {
+  try { return { card: (await api(`/api/cards/${id}`)).card, local: false }; } catch (e) {
+    const card = localCard(id);
+    if (card) return { card, local: true };
+    throw e;
+  }
 }
 
 let toastTimer;
@@ -203,8 +217,8 @@ function loadingView() {
 /* ---------- 卡片頁 ---------- */
 async function renderCard(id) {
   mount(shell(loadingView()));
-  let card;
-  try { ({ card } = await api(`/api/cards/${id}`)); } catch (e) {
+  let card, local;
+  try { ({ card, local } = await loadCard(id)); } catch (e) {
     return mount(shell(h('section', { class: 'hero' }, h('h1', {}, '找不到這張卡片'), h('p', {}, e.message), h('p', {}, h('a', { class: 'btn primary', href: '/', 'data-nav': true }, '回首頁自己做一張')))));
   }
   saveCard(card);
@@ -236,6 +250,7 @@ async function renderCard(id) {
       h('div', { class: 'meta' }, [l.city && l.district ? `${l.city}${l.district}${l.road ?? ''}` : null, l.kind, l.ping ? `${l.ping} 坪` : null, l.floor != null ? `${l.floor}${l.totalFloors ? `/${l.totalFloors}` : ''} 樓` : null, l.elevator === true ? '有電梯' : l.elevator === false ? '無電梯' : null].filter(Boolean).map((t) => h('span', {}, t))),
       h('div', { class: 'rent' }, h('strong', {}, money(l.rent)), h('span', {}, '／月')),
       l.sourceUrl ? h('p', { class: 'src' }, h('a', { href: l.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }, '查看原始物件頁 ↗')) : null),
+    local ? h('div', { class: 'warnbox' }, '伺服器上的這張卡片已過期，這是你手機保存的版本。分享連結給別人可能打不開，可以改用「複製重點」。') : null,
     scoreCard(card),
     h('section', { class: 'card' }, h('h2', { class: 'section-title' }, '一句話看重點'),
       h('p', { class: 'summary' }, card.summary.text, card.summary.source === 'ai' ? h('span', { class: 'tag-ai' }, 'AI 摘要') : null)),
@@ -340,10 +355,14 @@ const DEST_KEY = 'rc.dest';
 const commuteCache = (id, q) => store.get(`rc.cm2.${id}`, {})[q] ?? null;
 const putCommute = (id, q, r) => store.set(`rc.cm2.${id}`, { ...store.get(`rc.cm2.${id}`, {}), [q]: r });
 
-async function getCommute(cardId, q) {
+async function getCommute(card, q) {
+  const cardId = card.id;
   const hit = commuteCache(cardId, q);
   if (hit) return hit;
-  const { commute } = await api(`/api/cards/${cardId}/commute`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) });
+  const s = card.places?.summary;
+  const body = { q, home: { lat: card.listing.lat, lng: card.listing.lng },
+    homeTransit: s ? { bus: s.bus?.nearest?.distance ?? null, metro: s.metro?.nearest?.distance ?? null, train: s.train?.nearest?.distance ?? null } : null };
+  const { commute } = await api(`/api/cards/${cardId}/commute`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   putCommute(cardId, q, commute);
   return commute;
 }
@@ -376,7 +395,7 @@ function commuteCard(card) {
     const mine = ++seq;
     box.replaceChildren(h('p', { class: 'hint' }, `正在估算到「${q}」的通勤時間…`));
     try {
-      const c = await getCommute(card.id, q);
+      const c = await getCommute(card, q);
       if (mine !== seq) return;
       show(c); store.set(DEST_KEY, q);
     } catch (e) { if (mine === seq) box.replaceChildren(h('div', { class: 'error' }, e.message)); }
@@ -425,7 +444,7 @@ function todoCard(title, sub, items, storageKey, copyLabel) {
 async function renderCompare(ids) {
   if (ids.length < 2) return mount(shell(h('section', { class: 'hero' }, h('h1', {}, '比較看房卡片'), h('p', {}, '請先在首頁的看房清單勾選 2 到 4 張卡片。'), h('p', {}, h('a', { class: 'btn primary', href: '/', 'data-nav': true }, '回首頁')))));
   mount(shell(loadingView()));
-  const cards = (await Promise.all(ids.map((id) => api(`/api/cards/${id}`).then((r) => r.card).catch(() => null)))).filter(Boolean);
+  const cards = (await Promise.all(ids.map((id) => loadCard(id).then((r) => r.card).catch(() => null)))).filter(Boolean);
   if (cards.length < 2) return mount(shell(h('section', { class: 'hero' }, h('h1', {}, '有卡片找不到'), h('p', {}, '部分卡片已不存在，請重新選取。'), h('a', { class: 'btn primary', href: '/', 'data-nav': true }, '回首頁'))));
   const rows = [
     ['總分', (c) => c.scores.total, 'max', (v) => `${v} 分`],
@@ -445,7 +464,7 @@ async function renderCompare(ids) {
   const dest = store.get(DEST_KEY, '');
   if (dest) {
     const cm = [];
-    for (const c of cards) cm.push(c.listing.lat == null ? null : await getCommute(c.id, dest).catch(() => null));
+    for (const c of cards) cm.push(c.listing.lat == null ? null : await getCommute(c, dest).catch(() => null));
     rows.splice(4, 0, [`通勤（機車到${dest.slice(0, 8)}）`, (c) => cm[cards.indexOf(c)]?.minutes.scooter ?? null, 'min', (v) => (v == null ? '—' : `${v} 分鐘`)]);
     rows.splice(5, 0, ['大眾運輸（粗估）', (c) => cm[cards.indexOf(c)]?.transit?.minutes ?? null, 'min', (v, c) => (v == null ? '—' : `約 ${v} 分（${cm[cards.indexOf(c)].transit.label}）`)]);
   }

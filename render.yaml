@@ -1,0 +1,16 @@
+# Render 部署設定（Blueprint）：連結 GitHub 倉庫後會自動依此建立免費網站服務
+services:
+  - type: web
+    name: rentcheck
+    runtime: node
+    plan: free
+    region: singapore          # 離台灣最近的免費區域
+    buildCommand: echo "沒有外部相依套件，不需建置"
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    autoDeploy: true           # GitHub 有新提交就自動更新
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY        # 在 Render 的反向代理後面，以 X-Forwarded-For 判斷來源 IP
+        value: "1"

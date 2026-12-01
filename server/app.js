@@ -21,6 +21,17 @@ const SECURITY_HEADERS = {
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/** 只接受台灣本島與離島範圍內的座標 */
+function validHome(h) {
+  const lat = Number(h?.lat), lng = Number(h?.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 21.8 && lat <= 26.5 && lng >= 118 && lng <= 122.1 ? { lat, lng } : null;
+}
+function validTransit(t) {
+  if (!t || typeof t !== 'object') return null;
+  const d = (v) => (v == null ? null : Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 5000 ? Number(v) : null);
+  return { bus: d(t.bus), metro: d(t.metro), train: d(t.train) };
+}
+
 /** 固定視窗的簡易速率限制（單機版；多機部署時請改用共用儲存） */
 class RateLimiter {
   constructor(limit, windowMs) { this.limit = limit; this.windowMs = windowMs; this.hits = new Map(); }
@@ -131,16 +142,25 @@ export function createApp(deps) {
       // 通勤估算：目的地只用來計算，不會被儲存
       m = pathname.match(/^\/api\/cards\/([a-z0-9]+)\/commute$/);
       if (req.method === 'POST' && m) {
-        const card = isValidId(m[1]) ? store.get(m[1]) : null;
-        if (!card) throw new AppError('NOT_FOUND', '找不到這張卡片，連結可能有誤', 404);
-        if (card.listing.lat == null) throw new AppError('NO_COORDS', '這張卡片沒有座標，無法估算通勤', 422);
+        if (!isValidId(m[1])) throw new AppError('NOT_FOUND', '找不到這張卡片，連結可能有誤', 404);
         if (!deps.commute) throw new AppError('NOT_AVAILABLE', '通勤估算未啟用', 501);
-        if (!commuteLimiter.take(ip)) throw new AppError('RATE_LIMIT', '通勤查詢次數已達上限，請稍後再試', 429);
         const body = await readJson(req, 2000);
-        // 物件端站點距離取自卡片的週邊資料（週邊分析失敗時就不估大眾運輸）
-        const s = card.places?.summary;
-        const homeTransit = s ? { bus: s.bus?.nearest?.distance ?? null, metro: s.metro?.nearest?.distance ?? null, train: s.train?.nearest?.distance ?? null } : null;
-        return sendJson(res, 200, { commute: await deps.commute({ lat: card.listing.lat, lng: card.listing.lng }, body.q, homeTransit) });
+        const card = store.get(m[1]);
+        let home, homeTransit = null;
+        if (card) {
+          if (card.listing.lat == null) throw new AppError('NO_COORDS', '這張卡片沒有座標，無法估算通勤', 422);
+          home = { lat: card.listing.lat, lng: card.listing.lng };
+          // 物件端站點距離取自卡片的週邊資料（週邊分析失敗時就不估大眾運輸）
+          const s = card.places?.summary;
+          if (s) homeTransit = { bus: s.bus?.nearest?.distance ?? null, metro: s.metro?.nearest?.distance ?? null, train: s.train?.nearest?.distance ?? null };
+        } else {
+          // 免費主機重啟後伺服器上的卡片會消失；改用使用者裝置上保存的卡片座標（限台灣範圍）
+          home = validHome(body.home);
+          if (!home) throw new AppError('NOT_FOUND', '找不到這張卡片，連結可能有誤', 404);
+          homeTransit = validTransit(body.homeTransit);
+        }
+        if (!commuteLimiter.take(ip)) throw new AppError('RATE_LIMIT', '通勤查詢次數已達上限，請稍後再試', 429);
+        return sendJson(res, 200, { commute: await deps.commute(home, body.q, homeTransit) });
       }
 
       m = pathname.match(/^\/api\/cards\/([a-z0-9]+)$/);

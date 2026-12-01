@@ -218,3 +218,16 @@ test('通勤：依卡片座標估算，目的地不寫入卡片', async () => {
     assert.equal(nf.status, 404);
   } finally { server.close(); }
 });
+
+test('通勤：伺服器已無卡片時，改用裝置送來的座標；座標不在台灣則拒絕', async () => {
+  const calls = [];
+  const { server, base: b } = await start({ commute: async (home, q, transit) => { calls.push([home, transit]); return { query: q, minutes: { scooter: 5 } }; } });
+  const send = (body) => fetch(`${b}/api/cards/abcdefgh/commute`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const ok = await send({ q: '逢甲大學', home: { lat: 24.17, lng: 120.655 }, homeTransit: { bus: 120, metro: 'x', train: null } });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(calls[0], [{ lat: 24.17, lng: 120.655 }, { bus: 120, metro: null, train: null }]);
+    assert.equal((await send({ q: '逢甲大學', home: { lat: 35.6, lng: 139.7 } })).status, 404); // 東京
+    assert.equal((await send({ q: '逢甲大學' })).status, 404);
+  } finally { server.close(); }
+});
