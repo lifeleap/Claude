@@ -1,0 +1,13 @@
+{
+  "name": "rentcheck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "租前健檢：貼上租屋連結，產出可分享的房源健檢卡",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test \"test/*.test.js\"",
+    "etl": "node scripts/etl-rent.mjs 114S4 115S1 115S2 115S3"
+  }
+}

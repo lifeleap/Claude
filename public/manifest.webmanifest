@@ -1,0 +1,11 @@
+{
+  "name": "租前健檢",
+  "short_name": "租前健檢",
+  "description": "貼上租屋連結，一分鐘看懂這間房",
+  "lang": "zh-Hant-TW",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f4ef",
+  "theme_color": "#0f6b63",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
