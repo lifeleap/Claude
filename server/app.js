@@ -43,6 +43,7 @@ class RateLimiter {
 export function createApp(deps) {
   const { publicDir, trustProxy = false, rentIndex, store } = deps;
   const createLimiter = new RateLimiter(deps.createPerHour ?? 20, 3600_000);
+  const commuteLimiter = new RateLimiter(deps.commutePerHour ?? 60, 3600_000);
   const generalLimiter = new RateLimiter(deps.reqPerMinute ?? 240, 60_000);
   const maxConcurrent = deps.maxConcurrent ?? 6;
   let running = 0;
@@ -125,6 +126,18 @@ export function createApp(deps) {
         if (running >= maxConcurrent) throw new AppError('BUSY', '目前使用人數較多，請稍後再試', 503);
         running++;
         try { return sendJson(res, 200, { card: await refreshPlaces(card, deps) }); } finally { running--; }
+      }
+
+      // 通勤估算：目的地只用來計算，不會被儲存
+      m = pathname.match(/^\/api\/cards\/([a-z0-9]+)\/commute$/);
+      if (req.method === 'POST' && m) {
+        const card = isValidId(m[1]) ? store.get(m[1]) : null;
+        if (!card) throw new AppError('NOT_FOUND', '找不到這張卡片，連結可能有誤', 404);
+        if (card.listing.lat == null) throw new AppError('NO_COORDS', '這張卡片沒有座標，無法估算通勤', 422);
+        if (!deps.commute) throw new AppError('NOT_AVAILABLE', '通勤估算未啟用', 501);
+        if (!commuteLimiter.take(ip)) throw new AppError('RATE_LIMIT', '通勤查詢次數已達上限，請稍後再試', 429);
+        const body = await readJson(req, 2000);
+        return sendJson(res, 200, { commute: await deps.commute({ lat: card.listing.lat, lng: card.listing.lng }, body.q) });
       }
 
       m = pathname.match(/^\/api\/cards\/([a-z0-9]+)$/);

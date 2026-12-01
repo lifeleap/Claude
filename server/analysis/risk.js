@@ -12,8 +12,11 @@ export function buildFlags(listing, market, places) {
   const text = `${listing.title ?? ''}\n${listing.description ?? ''}\n${listing.buildingType ?? ''}`;
 
   if (market?.status === 'ok' && market.verdict === 'very_low') {
-    add('rent_very_low', 'high', '租金低得異常',
-      `每坪租金比同類案件的 90% 都低（約為中位數的 ${Math.round((market.unitPerPing / market.perPing.p50) * 100)}%）。`,
+    const ratio = market.unitPerPing / market.perPing.p50;
+    // 樣本少時 P10 很不穩定；只有明顯偏離（低於中位數七成）或樣本夠多時才列為高風險
+    const severe = ratio < 0.7 || market.n >= 20;
+    add('rent_very_low', severe ? 'high' : 'mid', severe ? '租金低得異常' : '租金明顯低於行情',
+      `每坪租金比同類案件的 90% 都低（約為中位數的 ${Math.round(ratio * 100)}%，樣本 ${market.n} 筆）。`,
       '先確認是否有隱藏費用、坪數是否灌水、是不是已出租的誘餌；看到房子之前不要匯訂金。');
   }
   if (market?.status === 'ok' && market.verdict === 'very_high') {

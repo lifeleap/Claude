@@ -39,7 +39,8 @@ export function buildQuery(lat, lng) {
 (
   ${a(600, '[shop~"^(convenience|supermarket|greengrocer|butcher|seafood|laundry)$"]')}
   ${a(600, '[amenity~"^(marketplace|pharmacy|clinic|hospital|doctors|laundry|fuel)$"]')}
-  ${a(300, '[amenity~"^(restaurant|fast_food|cafe|food_court)$"]')}
+  ${a(500, '[amenity~"^(restaurant|fast_food|cafe|food_court)$"]')}
+  ${a(800, '[amenity~"^(school|kindergarten)$"]')}
   ${a(150, '[amenity~"^(bar|pub|nightclub|karaoke_box)$"]')}
   ${a(100, '[amenity=place_of_worship]')}
   ${a(1000, '[railway~"^(station|halt|subway_entrance)$"]')}
@@ -69,6 +70,7 @@ export function classify(tags) {
     return ['taoist', 'buddhist', 'folk', 'chinese_folk', 'shinto'].includes(t.religion) || /宮|廟|寺|壇|堂$/.test(t.name ?? '') && !/教會|禮拜/.test(t.name ?? '') ? 'temple' : null;
   }
   if (t.amenity === 'fuel') return 'fuel';
+  if (t.amenity === 'school' || t.amenity === 'kindergarten') return t.amenity === 'kindergarten' || /幼兒園|幼稚園/.test(t.name ?? '') ? 'kindergarten' : 'school';
   if (t.landuse === 'industrial') return 'industrial';
   if (t.highway === 'bus_stop') return 'bus';
   if (['park', 'playground'].includes(t.leisure)) return 'park';
@@ -85,7 +87,7 @@ export function classify(tags) {
 const LABEL = {
   convenience: '便利商店', fresh: '市場／超市', metro: '捷運站', train: '火車站', bus: '公車站', food: '餐飲',
   health: '藥局／診所', park: '公園', laundry: '洗衣店', nightlife: '酒吧／夜店／KTV', temple: '宮廟',
-  fuel: '加油站', industrial: '工業用地', railline: '鐵道', mainroad: '主幹道',
+  fuel: '加油站', school: '學校', kindergarten: '幼兒園', industrial: '工業用地', railline: '鐵道', mainroad: '主幹道',
 };
 export { LABEL as PLACE_LABEL };
 
@@ -123,7 +125,7 @@ export function scoreAmenity(s) {
     convenience: { w: 0.20, v: distScore(nearest(s, 'convenience'), 100, 500) },
     fresh: { w: 0.15, v: distScore(nearest(s, 'fresh'), 200, 800) },
     transit: { w: 0.25, v: Math.max(metro, bus * 0.8) },
-    food: { w: 0.15, v: clamp(food / 15, 0, 1) },
+    food: { w: 0.15, v: clamp(food / 20, 0, 1) }, // 500 公尺內 20 間為滿分
     health: { w: 0.10, v: distScore(nearest(s, 'health'), 300, 1000) },
     park: { w: 0.10, v: distScore(nearest(s, 'park'), 300, 1000) },
     laundry: { w: 0.05, v: distScore(nearest(s, 'laundry'), 200, 600) },
@@ -154,31 +156,48 @@ export function scoreQuiet(s) {
   return { score: clamp(Math.round(score), 0, 100), sources };
 }
 
-/** 依序嘗試各個 Overpass 鏡像；暫時性錯誤（逾時、5xx、429）每個鏡像重試一次 */
-async function queryOverpass(query, { fetchImpl, urls, timeoutMs, retryDelayMs = 1500 }) {
+/** 對單一鏡像查詢；暫時性錯誤（逾時、5xx、429）重試一次 */
+async function queryMirror(url, query, { fetchImpl, timeoutMs, retryDelayMs, signal }) {
   let lastErr;
-  for (const url of urls) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const res = await fetchImpl(url, {
-          method: 'POST',
-          headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'RentCheck/0.1' },
-          body: `data=${encodeURIComponent(query)}`,
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (Array.isArray(json.elements)) return json.elements;
-          lastErr = new Error('回應格式不符');
-          break;
-        }
-        lastErr = new Error(`HTTP ${res.status}`);
-        if (res.status < 500 && res.status !== 429) break; // 4xx 重試也沒用，換下一個鏡像
-      } catch (e) { lastErr = e; }
-      if (attempt === 0) await new Promise((r) => setTimeout(r, retryDelayMs));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (signal.aborted) break;
+    try {
+      const res = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'RentCheck/0.1' },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json.elements)) return json.elements;
+        throw new Error('回應格式不符');
+      }
+      lastErr = new Error(`HTTP ${res.status}`);
+      if (res.status < 500 && res.status !== 429) break; // 4xx 重試也沒用
+    } catch (e) {
+      if (e.message === '回應格式不符') throw e;
+      lastErr = e;
     }
+    if (attempt === 0 && !signal.aborted) await new Promise((r) => setTimeout(r, retryDelayMs));
   }
-  throw new AppError('PLACES_UNAVAILABLE', `週邊資料暫時查不到：${lastErr?.message ?? '未知原因'}`, 502);
+  throw lastErr ?? new Error('已取消');
+}
+
+/**
+ * 同時向所有 Overpass 鏡像查詢，採用最先成功的結果並取消其餘請求。
+ * 公開鏡像常有單一台忙碌或逾時；依序嘗試時最慢要等一分鐘以上，並行可縮短到最快那台的時間。
+ */
+async function queryOverpass(query, { fetchImpl, urls, timeoutMs, retryDelayMs = 1500 }) {
+  const ctrl = new AbortController();
+  try {
+    return await Promise.any(urls.map((url) => queryMirror(url, query, { fetchImpl, timeoutMs, retryDelayMs, signal: ctrl.signal })));
+  } catch (agg) {
+    const lastErr = agg.errors?.at(-1);
+    throw new AppError('PLACES_UNAVAILABLE', `週邊資料暫時查不到：${lastErr?.message ?? '未知原因'}`, 502);
+  } finally {
+    ctrl.abort();
+  }
 }
 
 const cache = new Map(); // 以約 11 公尺精度快取，同一棟樓重複查詢不重打外部服務

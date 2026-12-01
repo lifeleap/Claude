@@ -41,7 +41,7 @@ test('機能分：生活圈完整時接近滿分，什麼都沒有時為 0', () 
   const rich = summarize([
     node({ shop: 'convenience' }, 50), node({ shop: 'supermarket' }, 100), node({ railway: 'station', station: 'subway' }, 200),
     node({ highway: 'bus_stop' }, 60), node({ amenity: 'pharmacy' }, 100), node({ leisure: 'park' }, 100), node({ shop: 'laundry' }, 100),
-    ...Array.from({ length: 15 }, () => node({ amenity: 'restaurant' }, 120)),
+    ...Array.from({ length: 20 }, () => node({ amenity: 'restaurant' }, 120)), // 500 公尺內 20 間為滿分
   ], LAT, LNG);
   assert.equal(scoreAmenity(rich).score, 100);
   assert.equal(scoreAmenity({}).score, 0);
@@ -63,7 +63,7 @@ test('buildQuery 含座標與各類別', () => {
   assert.match(qy, /\[tunnel!~"\."\]/); // 地下鐵道不算噪音
 });
 
-test('fetchPlaces：暫時性錯誤會重試，並換下一個鏡像', async () => {
+test('fetchPlaces：同時查詢各鏡像，採用成功的那個', async () => {
   const calls = [];
   const fetchImpl = async (url) => {
     calls.push(url);
@@ -72,8 +72,27 @@ test('fetchPlaces：暫時性錯誤會重試，並換下一個鏡像', async () 
   };
   const r = await fetchPlaces(31.0001, 121.0001, { fetchImpl, urls: ['https://bad/api', 'https://good/api'], retryDelayMs: 1 });
   assert.equal(r.summary.convenience.count, 1);
-  assert.deepEqual(calls, ['https://bad/api', 'https://bad/api', 'https://good/api']);
+  assert.ok(calls.includes('https://good/api') && calls.includes('https://bad/api'));
   assert.equal(r.lowCoverage, true); // 資料太少會標示為涵蓋不足
+});
+test('fetchPlaces：慢的鏡像不會拖住結果，成功後其餘請求被取消', async () => {
+  let slowAborted = false;
+  const fetchImpl = (url, { signal }) => {
+    if (url.includes('slow')) {
+      return new Promise((_, reject) => signal.addEventListener('abort', () => { slowAborted = true; reject(new Error('aborted')); }));
+    }
+    return Promise.resolve(jsonResponse({ elements: [] }));
+  };
+  const t = Date.now();
+  await fetchPlaces(34.0001, 121.0001, { fetchImpl, urls: ['https://slow/api', 'https://fast/api'], timeoutMs: 10_000 });
+  assert.ok(Date.now() - t < 1000);
+  assert.equal(slowAborted, true);
+});
+test('fetchPlaces：暫時性錯誤在同一鏡像重試一次', async () => {
+  let n = 0;
+  const fetchImpl = async () => (++n === 1 ? new Response('', { status: 504 }) : jsonResponse({ elements: [] }));
+  await fetchPlaces(35.0001, 121.0001, { fetchImpl, urls: ['https://a/x'], retryDelayMs: 1 });
+  assert.equal(n, 2);
 });
 test('fetchPlaces：4xx 不重試；全部失敗丟出 PLACES_UNAVAILABLE 且不快取', async () => {
   let n = 0;

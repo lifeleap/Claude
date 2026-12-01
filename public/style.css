@@ -191,3 +191,8 @@ table.cmp { border-collapse: separate; border-spacing: 0; width: 100%; min-width
 .cmp td.best { background: var(--ok-soft); font-weight: 700; }
 .cmp tr:last-child th, .cmp tr:last-child td { border-bottom: 0; }
 .cmp .num { font-variant-numeric: tabular-nums; }
+
+/* 591 搜尋捷徑與通勤 */
+.search-links { margin: 10px 0 0; font-size: .9rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-block; padding: 4px 10px; border-radius: 999px; border: 1px solid currentColor; text-decoration: none; font-size: .85rem; }
+.commute-result { margin-top: 12px; }

@@ -87,3 +87,12 @@ test('手動輸入：正常資料轉成房源，並丟棄不合理的值', () =>
   bad({ lat: 10, lng: 10 }); bad({ floor: 1.5 }); bad({ depositMonths: 99 });
   assert.throws(() => normalizeManual(null), { code: 'BAD_INPUT' });
 });
+test('租金偏低：樣本少且只略低於七成以上時降為中風險，不觸發總分上限', () => {
+  const small = { ...okMarket('very_low', 0), unitPerPing: 813, perPing: { p50: 1100 }, n: 13 }; // 約中位數 74%
+  const f = buildFlags(base(), small, null).find((x) => x.id === 'rent_very_low');
+  assert.equal(f.level, 'mid');
+  const extreme = { ...small, unitPerPing: 700 }; // 約 64%
+  assert.equal(buildFlags(base(), extreme, null).find((x) => x.id === 'rent_very_low').level, 'high');
+  const many = { ...small, n: 25 };
+  assert.equal(buildFlags(base(), many, null).find((x) => x.id === 'rent_very_low').level, 'high');
+});

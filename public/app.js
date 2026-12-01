@@ -99,6 +99,14 @@ function render() {
 /* ---------- 首頁 ---------- */
 const CITIES = ['臺北市', '新北市', '桃園市', '臺中市', '臺南市', '高雄市', '基隆市', '新竹市', '新竹縣', '苗栗縣', '彰化縣', '南投縣', '雲林縣', '嘉義市', '嘉義縣', '屏東縣', '宜蘭縣', '花蓮縣', '臺東縣', '澎湖縣', '金門縣'];
 const KINDS = ['整層住家', '獨立套房', '分租套房', '雅房'];
+const DEFAULT_CITY = '臺中市';
+// 591 台中市（region=8）各類型搜尋頁：開新分頁挑物件，再把物件連結複製回來貼上
+const SEARCH_LINKS = [
+  ['台中全部', 'https://rent.591.com.tw/list?region=8'],
+  ['台中整層住家', 'https://rent.591.com.tw/list?region=8&kind=1'],
+  ['台中獨立套房', 'https://rent.591.com.tw/list?region=8&kind=2'],
+  ['台中分租套房', 'https://rent.591.com.tw/list?region=8&kind=3'],
+];
 
 function renderHome(prefill = '') {
   const errBox = h('div', { class: 'error', role: 'alert', hidden: true });
@@ -124,6 +132,8 @@ function renderHome(prefill = '') {
     h('label', { class: 'sr', for: 'url' }, '租屋物件連結'),
     h('div', { class: 'row' }, input, btn),
     h('p', { class: 'hint', id: 'url-hint' }, '目前支援 591 租屋網。連結只會用來讀取這一個物件頁。'),
+    h('p', { class: 'search-links' }, '還沒挑好物件？先去 591 找：',
+      SEARCH_LINKS.map(([label, href]) => h('a', { class: 'chip', href, target: '_blank', rel: 'noopener noreferrer' }, label))),
     errBox);
 
   const list = savedCards();
@@ -157,7 +167,7 @@ function renderHome(prefill = '') {
 function manualForm(run) {
   const f = (name, label, el, hint) => h('div', { class: 'field' }, h('label', { for: name }, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
   const num = (name, ph, step = 'any') => h('input', { class: 'input', id: name, name, type: 'number', inputmode: 'decimal', step, placeholder: ph });
-  const sel = (name, opts, first) => h('select', { class: 'input', id: name, name }, first ? h('option', { value: '' }, first) : null, opts.map((o) => h('option', { value: o }, o)));
+  const sel = (name, opts, first, def) => h('select', { class: 'input', id: name, name }, first ? h('option', { value: '' }, first) : null, opts.map((o) => h('option', { value: o, selected: o === def }, o)));
   const chk = (name, label) => h('label', {}, h('input', { type: 'checkbox', name }), label);
   const err = h('div', { class: 'error', role: 'alert', hidden: true });
 
@@ -171,8 +181,8 @@ function manualForm(run) {
       run({ manual: { city: v('city'), district: v('district'), road: v('road'), kind: v('kind'), rent: v('rent'), ping: v('ping'), rooms: v('rooms'), floor: v('floor'), totalFloors: v('totalFloors'),
         depositMonths: v('depositMonths'), elevator: v('elevator'), subsidy: fd.has('subsidy'), pets: fd.has('pets'), cooking: fd.has('cooking'), address: v('address') } });
     } },
-      h('div', { class: 'form-grid two' }, f('city', '縣市', sel('city', CITIES, '請選擇')), f('district', '行政區', h('input', { class: 'input', id: 'district', name: 'district', placeholder: '例如：中山區' }))),
-      h('div', { class: 'form-grid two' }, f('road', '路段（選填）', h('input', { class: 'input', id: 'road', name: 'road', placeholder: '例如：新生北路一段' }), '填了會優先用同路段比對行情'),
+      h('div', { class: 'form-grid two' }, f('city', '縣市', sel('city', CITIES, '請選擇', DEFAULT_CITY)), f('district', '行政區', h('input', { class: 'input', id: 'district', name: 'district', placeholder: '例如：西屯區' }))),
+      h('div', { class: 'form-grid two' }, f('road', '路段（選填）', h('input', { class: 'input', id: 'road', name: 'road', placeholder: '例如：台灣大道三段' }), '填了會優先用同路段比對行情'),
         f('address', '地址或路名（選填）', h('input', { class: 'input', id: 'address', name: 'address', placeholder: '用來查周邊，不會被儲存' }))),
       h('div', { class: 'form-grid two' }, f('kind', '類型', sel('kind', KINDS, '請選擇')), f('rent', '月租（元）', num('rent', '例如：18000', '100'))),
       h('div', { class: 'form-grid two' }, f('ping', '坪數', num('ping', '例如：8.5')), f('rooms', '房數（整層住家）', num('rooms', '例如：2', '1'))),
@@ -231,13 +241,15 @@ async function renderCard(id) {
       h('p', { class: 'summary' }, card.summary.text, card.summary.source === 'ai' ? h('span', { class: 'tag-ai' }, 'AI 摘要') : null)),
     marketCard(card),
     placesCard(card),
+    commuteCard(card),
     flagsCard(card),
     todoCard('該問房東的問題', '看房或傳訊息時直接問，並把談好的條件寫進租約。', card.questions, `rc.q.${card.id}`, '複製問題清單'),
     todoCard('現場檢查清單', '到場時一項項檢查，勾完就不容易漏。', card.checklist, `rc.c.${card.id}`),
     h('section', { class: 'card cta' }, h('p', {}, h('b', {}, '手上還有別間在比？')), h('a', { class: 'btn primary', href: '/', 'data-nav': true }, '貼另一個連結再做一張')),
     h('p', { class: 'disclaimer' }, '本卡片由公開資料自動產生，僅供參考，不構成法律、投資或租賃建議。行情來自內政部實價登錄租賃資料（已排除社會住宅，且只涵蓋有登記的案件）；週邊資料來自 OpenStreetMap，店家資訊可能不完整。'),
     h('p', { class: 'foot' }, `資料版本：實價登錄 ${card.market?.dataVersion ?? '—'}　卡片建立：${new Date(card.createdAt).toLocaleDateString('zh-TW')}`),
-    h('div', { class: 'bottom-bar' }, h('div', { class: 'wrap' }, h('button', { class: 'btn primary', type: 'button', onclick: share }, '分享這張卡片'), pickBtn))));
+    h('div', { class: 'bottom-bar' }, h('div', { class: 'wrap' }, h('button', { class: 'btn primary', type: 'button', onclick: share }, '分享這張卡片'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => toast((await copyText(digest(card))) ? '重點已複製，可以直接貼到 LINE' : '複製失敗') }, '複製重點'), pickBtn))));
 }
 
 function scoreCard(card) {
@@ -288,7 +300,7 @@ function marketCard(card) {
 
 const PLACE_ROWS = [
   ['convenience', '便利商店', 600], ['fresh', '市場／超市', 600], ['transit', '捷運／火車站', 1000], ['bus', '公車站', 400],
-  ['food', '餐飲', 300], ['health', '藥局／診所', 600], ['park', '公園', 600], ['laundry', '洗衣店', 600],
+  ['food', '餐飲', 500], ['health', '藥局／診所', 600], ['park', '公園', 600], ['laundry', '洗衣店', 600], ['school', '國中小學', 800], ['kindergarten', '幼兒園', 800],
 ];
 function placesCard(card) {
   const p = card.places;
@@ -309,7 +321,7 @@ function placesCard(card) {
       item = cands[0] ? s[cands[0][0]] : null; name = cands[0] ? cands[0][1] : label;
     }
     if (key === 'bus') part = p.amenity.parts.transit;
-    const sub = !item ? `${radius} 公尺內沒有找到` : key === 'food' ? `300 公尺內約 ${item.count} 間` : [item.nearest.name, item.count > 1 && key !== 'transit' ? `${radius} 公尺內共 ${item.count} 處` : null].filter(Boolean).join('・');
+    const sub = !item ? `${radius} 公尺內沒有找到` : key === 'food' ? `500 公尺內約 ${item.count} 間` : [item.nearest.name, item.count > 1 && key !== 'transit' ? `${radius} 公尺內共 ${item.count} 處` : null].filter(Boolean).join('・');
     return h('div', { class: 'place' }, h('span', { class: 'name' }, h('span', { class: `dot ${tone(key === 'food' ? p.amenity.parts.food : part)}` }), name), h('span', { class: 'dist' }, key === 'food' ? (item ? `${item.count} 間` : '0 間') : dist(item?.nearest?.distance)), h('small', {}, sub));
   });
   const q = p.quiet;
@@ -321,6 +333,64 @@ function placesCard(card) {
     h('h3', { style: { margin: '16px 0 0', fontSize: '1rem' } }, '噪音與環境來源'),
     q.sources.length ? h('ul', { class: 'quiet-list' }, q.sources.map((x) => h('li', {}, h('b', {}, `${x.label}，約 ${x.distance} 公尺`), h('br'), x.why))) : h('p', { class: 'quiet-ok' }, '附近沒有找到明顯的噪音來源（鐵道、主幹道、夜店、宮廟、加油站、工業區）。'),
     h('p', { class: 'note' }, '資料來自 OpenStreetMap，距離為直線距離。建議白天和晚上各去一次。'));
+}
+
+/* ---------- 通勤 ---------- */
+const DEST_KEY = 'rc.dest';
+const commuteCache = (id, q) => store.get(`rc.cm.${id}`, {})[q] ?? null;
+const putCommute = (id, q, r) => store.set(`rc.cm.${id}`, { ...store.get(`rc.cm.${id}`, {}), [q]: r });
+
+async function getCommute(cardId, q) {
+  const hit = commuteCache(cardId, q);
+  if (hit) return hit;
+  const { commute } = await api(`/api/cards/${cardId}/commute`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) });
+  putCommute(cardId, q, commute);
+  return commute;
+}
+const fmtMin = (m) => (m == null ? '不建議' : m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分鐘`);
+
+function commuteCard(card) {
+  if (card.listing.lat == null) {
+    return h('section', { class: 'card' }, h('h2', { class: 'section-title' }, '通勤時間'), h('p', {}, '這張卡片沒有座標，無法估算通勤。'));
+  }
+  const box = h('div', { class: 'commute-result', 'aria-live': 'polite' });
+  const input = h('input', { class: 'input', type: 'text', name: 'dest', placeholder: '公司、學校或地標，例如：逢甲大學', value: store.get(DEST_KEY, ''), 'aria-label': '通勤目的地' });
+  const btn = h('button', { class: 'btn primary', type: 'submit' }, '估算');
+  const show = (c) => box.replaceChildren(
+    h('div', { class: 'kv' },
+      h('div', {}, h('small', {}, '機車'), h('b', {}, fmtMin(c.minutes.scooter))),
+      h('div', {}, h('small', {}, '開車（含停車）'), h('b', {}, fmtMin(c.minutes.car))),
+      h('div', {}, h('small', {}, '步行'), h('b', {}, fmtMin(c.minutes.walk))),
+      h('div', {}, h('small', {}, '路程'), h('b', {}, `${c.distanceKm} 公里`))),
+    h('p', { class: 'note' }, `目的地對應到：${c.dest.name}${c.dest.approx ? '（門牌查不到，以路段估算）' : ''}。為非尖峰時段估計，上下班時間請多抓 30% 到 50%。`));
+  const run = async (q) => {
+    btn.disabled = true;
+    box.replaceChildren(h('p', { class: 'hint' }, '估算中…'));
+    try { show(await getCommute(card.id, q)); store.set(DEST_KEY, q); } catch (e) { box.replaceChildren(h('div', { class: 'error' }, e.message)); }
+    btn.disabled = false;
+  };
+  const saved = store.get(DEST_KEY, '');
+  if (saved) queueMicrotask(() => run(saved));
+  return h('section', { class: 'card' },
+    h('h2', { class: 'section-title' }, '通勤時間'),
+    h('p', { class: 'section-sub' }, '輸入每天要去的地方。目的地只存在這台裝置，比較頁也會一起列出。'),
+    h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); const q = input.value.trim(); if (q) run(q); } }, input, btn),
+    box);
+}
+
+/** 給 LINE 的純文字重點（不需要部署，本機也能用） */
+function digest(card) {
+  const l = card.listing, m = card.market, p = card.places;
+  const high = card.flags.filter((f) => f.level === 'high');
+  return [
+    `【租前健檢 ${card.scores.total} 分】${l.city ?? ''}${l.district ?? ''}${l.road ?? ''} ${l.kind ?? ''}`,
+    `月租 ${money(l.rent)}${l.ping ? `・${l.ping} 坪` : ''}${l.floor != null ? `・${l.floor}/${l.totalFloors ?? '?'} 樓` : ''}`,
+    m?.status === 'ok' ? `行情：${VERDICT[m.verdict]}（合理 ${money(m.fairRange.low)}–${money(m.fairRange.high)}）` : '行情：資料不足',
+    p ? `生活機能 ${p.amenity.score} 分・安寧 ${p.quiet.score} 分` : null,
+    high.length ? `⚠ 高風險：${high.map((f) => f.title).join('、')}` : null,
+    card.summary.text,
+    l.sourceUrl ? `物件：${l.sourceUrl}` : null,
+  ].filter(Boolean).join('\n');
 }
 
 function flagsCard(card) {
@@ -360,6 +430,12 @@ async function renderCompare(ids) {
     ['電梯', (c) => c.listing.elevator, null, (v) => (v === true ? '有' : v === false ? '無' : '—')],
     ['押金', (c) => c.listing.deposit?.text, null, (v) => v ?? '—'],
   ];
+  const dest = store.get(DEST_KEY, '');
+  if (dest) {
+    const cm = [];
+    for (const c of cards) cm.push(c.listing.lat == null ? null : await getCommute(c.id, dest).catch(() => null));
+    rows.splice(4, 0, [`通勤（機車到${dest.slice(0, 8)}）`, (c) => cm[cards.indexOf(c)]?.minutes.scooter ?? null, 'min', (v) => (v == null ? '—' : `${v} 分鐘`)]);
+  }
   const head = h('tr', {}, h('th', { scope: 'col' }), cards.map((c) => h('th', { scope: 'col' }, h('a', { href: `/c/${c.id}`, 'data-nav': true }, `${c.listing.district ?? ''}${c.listing.road ?? ''}`), h('br'), h('small', { class: 'hint' }, c.listing.kind ?? ''))));
   const body = rows.map(([label, get, best, fmt]) => {
     const vals = cards.map(get);

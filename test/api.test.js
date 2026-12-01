@@ -202,3 +202,19 @@ test('同時處理量超過上限回 503', async () => {
     assert.equal((await first).status, 201);
   } finally { release(); server.close(); }
 });
+
+test('通勤：依卡片座標估算，目的地不寫入卡片', async () => {
+  const calls = [];
+  const { server, base: b } = await start({ commute: async (home, q) => { calls.push([home, q]); return { query: q, dest: { name: '逢甲大學' }, distanceKm: 2.4, minutes: { scooter: 4, car: 10, walk: 32 } }; } });
+  try {
+    const { card } = await (await fetch(b + '/api/cards', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://rent.591.com.tw/22377413' }) })).json();
+    const r = await fetch(`${b}/api/cards/${card.id}/commute`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: '逢甲大學' }) });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).commute.minutes.scooter, 4);
+    assert.deepEqual(calls[0], [{ lat: card.listing.lat, lng: card.listing.lng }, '逢甲大學']);
+    const again = await (await fetch(`${b}/api/cards/${card.id}`)).json();
+    assert.ok(!JSON.stringify(again).includes('逢甲'));
+    const nf = await fetch(`${b}/api/cards/zzzzzzzz/commute`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"q":"x"}' });
+    assert.equal(nf.status, 404);
+  } finally { server.close(); }
+});
