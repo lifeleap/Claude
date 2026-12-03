@@ -1,0 +1,2816 @@
+{
+ "version": "115學年度",
+ "city": "臺中市",
+ "status": "ok",
+ "updatedAt": "2026-12-03",
+ "coverage": [
+  "北屯區",
+  "西屯區"
+ ],
+ "source": {
+  "name": "臺中市政府教育局學區查詢（115學年度）",
+  "url": "https://www.tc.edu.tw/page/02b0fa2f-7dda-404f-b411-8286cd97c9c1",
+  "note": ""
+ },
+ "zones": [
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "1-7、9-16、18、20-34",
+   "level": "國中",
+   "school": "四張犁國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "四民里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "四張犁國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "同榮里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "四張犁國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "1-7、9-31",
+   "level": "國中",
+   "school": "四張犁國民中學",
+   "shared": [],
+   "note": "第8鄰限梅川東路以東"
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "1-31、37、38",
+   "level": "國中",
+   "school": "四張犁國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "港尾里",
+   "neighbors": "13、16-26、28",
+   "level": "國中",
+   "school": "四張犁國民中學",
+   "shared": [
+    "西苑高中國中部"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松和里",
+   "neighbors": "1-25",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松安里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松茂里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松強里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松勇里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東光里",
+   "neighbors": "6、7、9、12、13、16-19、21、22",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "8、17、19",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "8-9、13、16-24、27、33",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "12、26",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [
+    "南興國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平昌里",
+   "neighbors": "1-13、19",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平田里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平興里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": "第11鄰為南興國中共同學區（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "平興里",
+   "neighbors": "11",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [
+    "南興國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平順里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平心里",
+   "neighbors": "1、14",
+   "level": "國中",
+   "school": "北新國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大福里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大石里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": "第14、15鄰除外（屬中山國中）"
+  },
+  {
+   "district": "北屯區",
+   "village": "陳平里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "忠平里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "新平里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁愛里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "水湳里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "大德里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "8",
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": "第8鄰限梅川東路以西"
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "32-36",
+   "level": "國中",
+   "school": "大德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平昌里",
+   "neighbors": "14-16、20",
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平陽里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平和里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平德里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平安里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平福里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平心里",
+   "neighbors": "2-13、15-22",
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松竹里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松和里",
+   "neighbors": "26",
+   "level": "國中",
+   "school": "崇德國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東光里",
+   "neighbors": "1-5、8、10、11、14-15、20",
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "北屯里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "北京里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平昌里",
+   "neighbors": "17、18",
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "三光里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "三和里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "北興里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "28-32",
+   "level": "國中",
+   "school": "三光國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "廍子里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "廍子國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "大坑里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "廍子國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "民德里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "廍子國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "民政里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "廍子國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東山里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "廍子國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "水景里",
+   "neighbors": "9、34",
+   "level": "國中",
+   "school": "廍子國民中學",
+   "shared": [
+    "東山高中國中部"
+   ],
+   "note": "第9、34鄰限環中東路二段以東"
+  },
+  {
+   "district": "北屯區",
+   "village": "水景里",
+   "neighbors": "9、34",
+   "level": "國中",
+   "school": "東山高中國中部",
+   "shared": [
+    "廍子國民中學"
+   ],
+   "note": "第9、34鄰限環中東路二段以東"
+  },
+  {
+   "district": "北屯區",
+   "village": "和平里",
+   "neighbors": "14、16、33、35、36",
+   "level": "國中",
+   "school": "廍子國民中學",
+   "shared": [
+    "東山高中國中部"
+   ],
+   "note": "第14、16、33、35、36鄰限軍福十三路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "和平里",
+   "neighbors": "14、16、33、35、36",
+   "level": "國中",
+   "school": "東山高中國中部",
+   "shared": [
+    "廍子國民中學"
+   ],
+   "note": "第14、16、33、35、36鄰限軍福十三路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "1、4-7、11、14-15、28-32",
+   "level": "國中",
+   "school": "南興國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "12、26",
+   "level": "國中",
+   "school": "南興國民中學",
+   "shared": [
+    "北新國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平興里",
+   "neighbors": "11",
+   "level": "國中",
+   "school": "南興國民中學",
+   "shared": [
+    "北新國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "軍功里",
+   "neighbors": "3-6、10、26、36、37、39",
+   "level": "國中",
+   "school": "南興國民中學",
+   "shared": [],
+   "note": "第26、36、37、39鄰限軍福十八路以北"
+  },
+  {
+   "district": "西屯區",
+   "village": "協和里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "安和國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福中里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "安和國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福恩里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "安和國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福和里",
+   "neighbors": "2-20",
+   "level": "國中",
+   "school": "安和國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福雅里",
+   "neighbors": "1-12、26、27",
+   "level": "國中",
+   "school": "安和國民中學",
+   "shared": [
+    "福科國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福安里",
+   "neighbors": "4-8、12-14",
+   "level": "國中",
+   "school": "安和國民中學",
+   "shared": [
+    "福科國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福安里",
+   "neighbors": "2",
+   "level": "國中",
+   "school": "安和國民中學",
+   "shared": [
+    "福科國民中學",
+    "西苑高中國中部"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "潮洋里",
+   "neighbors": "1",
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": "第1鄰限臺灣大道以北"
+  },
+  {
+   "district": "西屯區",
+   "village": "惠來里",
+   "neighbors": "11、18、23、24、26、29、31、33、34、41",
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "逢甲里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "逢福里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "上石里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "上德里",
+   "neighbors": "1-7、9-27、29",
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": "第8鄰限弘孝路以西"
+  },
+  {
+   "district": "西屯區",
+   "village": "上安里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "西墩里",
+   "neighbors": "3、11-16、22、23、28、29",
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "西安里",
+   "neighbors": "13-23、25-28",
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "至善里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "至善國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大鵬里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何福里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大河里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何源里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何仁里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何德里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何安里",
+   "neighbors": "8-11、21、30、31",
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大石里",
+   "neighbors": "14、15",
+   "level": "國中",
+   "school": "中山國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何厝里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何明里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "惠來里",
+   "neighbors": "1、2、10、14、16、21、22、25、27、28、30、42-44",
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何南里",
+   "neighbors": "1-6、8-10、12、16-24",
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何安里",
+   "neighbors": "1-7、12-20、22-29、32-36",
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何成里",
+   "neighbors": "6、7、23、25、27-32、34、37",
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "上德里",
+   "neighbors": "28",
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": "第8鄰限弘孝路以東"
+  },
+  {
+   "district": "西屯區",
+   "village": "忠誠里",
+   "neighbors": "9、11-15、20-23、27、28、30-32",
+   "level": "國中",
+   "school": "漢口國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福聯里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福瑞里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福林里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福雅里",
+   "neighbors": "13-25",
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福雅里",
+   "neighbors": "1-12、26、27",
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [
+    "安和國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福安里",
+   "neighbors": "9-11",
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福安里",
+   "neighbors": "4-8、12-14",
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [
+    "安和國民中學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福安里",
+   "neighbors": "2",
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [
+    "安和國民中學",
+    "西苑高中國中部"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "林厝里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "永安里",
+   "neighbors": "11、14-26、28-46",
+   "level": "國中",
+   "school": "福科國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何南里",
+   "neighbors": "7、11、13-15、25",
+   "level": "國中",
+   "school": "大業國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何成里",
+   "neighbors": "1-5、8-22、24、26、33、35、36、38",
+   "level": "國中",
+   "school": "大業國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "潮洋里",
+   "neighbors": "2-9、11-21",
+   "level": "國中",
+   "school": "黎明國民中學",
+   "shared": [],
+   "note": "第1鄰限臺灣大道以南（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "潮洋里",
+   "neighbors": "1",
+   "level": "國中",
+   "school": "黎明國民中學",
+   "shared": [],
+   "note": "第1鄰限臺灣大道以南"
+  },
+  {
+   "district": "西屯區",
+   "village": "福和里",
+   "neighbors": "1",
+   "level": "國中",
+   "school": "黎明國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "龍潭里",
+   "neighbors": null,
+   "level": "國中",
+   "school": "黎明國民中學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "三光里",
+   "neighbors": "21、22",
+   "level": "國小",
+   "school": "東光國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "三和里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "東光國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東光里",
+   "neighbors": "1-9、12-15、17-19、21、22",
+   "level": "國小",
+   "school": "東光國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "6",
+   "level": "國小",
+   "school": "東光國民小學",
+   "shared": [],
+   "note": "第6鄰限松竹五路一段以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "11",
+   "level": "國小",
+   "school": "東光國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "6",
+   "level": "國小",
+   "school": "東光國民小學",
+   "shared": [
+    "南興國民小學"
+   ],
+   "note": "第6鄰限松竹五路一段以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "7、28-32",
+   "level": "國小",
+   "school": "東光國民小學",
+   "shared": [
+    "南興國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "6",
+   "level": "國小",
+   "school": "南興國民小學",
+   "shared": [
+    "東光國民小學"
+   ],
+   "note": "第6鄰限松竹五路一段以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "7、28-32",
+   "level": "國小",
+   "school": "南興國民小學",
+   "shared": [
+    "東光國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "1、4、5、14、15",
+   "level": "國小",
+   "school": "南興國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東光里",
+   "neighbors": "10、11、20",
+   "level": "國小",
+   "school": "四維國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平田里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "四維國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平昌里",
+   "neighbors": "2",
+   "level": "國小",
+   "school": "四維國民小學",
+   "shared": [],
+   "note": "第19鄰限天津路以東（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "平昌里",
+   "neighbors": "19",
+   "level": "國小",
+   "school": "四維國民小學",
+   "shared": [],
+   "note": "第19鄰限天津路以東"
+  },
+  {
+   "district": "北屯區",
+   "village": "三光里",
+   "neighbors": "10-14、17-20",
+   "level": "國小",
+   "school": "四維國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東光里",
+   "neighbors": "16",
+   "level": "國小",
+   "school": "僑孝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "舊社里",
+   "neighbors": "8-9、12、13、16-27、33",
+   "level": "國小",
+   "school": "僑孝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松茂里",
+   "neighbors": "6-10、17",
+   "level": "國小",
+   "school": "僑孝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松勇里",
+   "neighbors": "1-5、10-15",
+   "level": "國小",
+   "school": "僑孝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平興里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "僑孝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "民政里",
+   "neighbors": "1-7、10",
+   "level": "國小",
+   "school": "逢甲國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "北屯里",
+   "neighbors": "1、5、6、8、9、11、15、17",
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "三光里",
+   "neighbors": "6-9",
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平順里",
+   "neighbors": "7-9、11",
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平昌里",
+   "neighbors": "1、3-18、20",
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": "第19鄰限天津路以西（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "平昌里",
+   "neighbors": "19",
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": "第19鄰限天津路以西"
+  },
+  {
+   "district": "北屯區",
+   "village": "平福里",
+   "neighbors": "5、9-12",
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平安里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平心里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [],
+   "note": "第4、13、20、22鄰為文心國小共同學區（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "平心里",
+   "neighbors": "4、13、20、22",
+   "level": "國小",
+   "school": "文昌國民小學",
+   "shared": [
+    "文心國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平心里",
+   "neighbors": "4、13、20、22",
+   "level": "國小",
+   "school": "文心國民小學",
+   "shared": [
+    "文昌國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "陳平里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "陳平國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "忠平里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "陳平國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "3、20、21、24-27、31-36",
+   "level": "國小",
+   "school": "陳平國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "2",
+   "level": "國小",
+   "school": "陳平國民小學",
+   "shared": [],
+   "note": "第2鄰：庄內巷18-1、18-2、18-3、19、19-1及后庄七街136巷以東除外"
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "38",
+   "level": "國小",
+   "school": "陳平國民小學",
+   "shared": [],
+   "note": "第38鄰：敦化路一段406巷偶數號及偶數弄除外"
+  },
+  {
+   "district": "北屯區",
+   "village": "松竹里",
+   "neighbors": "1-10、12-18、21-23",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松安里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松和里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松強里",
+   "neighbors": "1、3、9、18、19",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平順里",
+   "neighbors": "1-6、10、12、13",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平福里",
+   "neighbors": "1-4、6-8、13、14",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "7",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": "第7鄰限崇德八路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "18",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": "第18鄰限崇德八路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "31",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [],
+   "note": "第31鄰限崇德八路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "7",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [
+    "松強國民小學"
+   ],
+   "note": "第7鄰限崇德路三段以西、崇德八路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "18",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [
+    "松強國民小學"
+   ],
+   "note": "第18鄰限崇德八路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "27",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [
+    "松強國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "31",
+   "level": "國小",
+   "school": "松竹國民小學",
+   "shared": [
+    "松強國民小學"
+   ],
+   "note": "第31鄰限崇德八路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "7",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [
+    "松竹國民小學"
+   ],
+   "note": "第7鄰限崇德路三段以西、崇德八路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "18",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [
+    "松竹國民小學"
+   ],
+   "note": "第18鄰限崇德八路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "27",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [
+    "松竹國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "31",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [
+    "松竹國民小學"
+   ],
+   "note": "第31鄰限崇德八路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "軍功里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "建功國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "水景里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "建功國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "水湳里",
+   "neighbors": "1-6、12-22、24、25",
+   "level": "國小",
+   "school": "仁愛國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "大德里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "仁愛國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁愛里",
+   "neighbors": "3、5-8、12、15-17",
+   "level": "國小",
+   "school": "仁愛國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁愛里",
+   "neighbors": "4",
+   "level": "國小",
+   "school": "仁愛國民小學",
+   "shared": [],
+   "note": "第4鄰限四平路、中清路等指定門牌（詳教育局公告）"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "5、8",
+   "level": "國小",
+   "school": "仁愛國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "港尾里",
+   "neighbors": "13、15-26、28",
+   "level": "國小",
+   "school": "新興國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "同榮里",
+   "neighbors": "12、14-17、23-32、34-37",
+   "level": "國小",
+   "school": "新興國民小學",
+   "shared": [],
+   "note": "第11鄰限更生巷等指定門牌（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "同榮里",
+   "neighbors": "11",
+   "level": "國小",
+   "school": "新興國民小學",
+   "shared": [],
+   "note": "第11鄰限更生巷、松竹路三段、環中路一段1872號"
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "4、6-19、22、28-30、37",
+   "level": "國小",
+   "school": "新興國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "1、3、4、6、7、9-17、20-34",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [],
+   "note": "第2、8、18、19鄰限指定路段（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "2",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [],
+   "note": "第2鄰限昌平東六路以西或環中路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "8",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [],
+   "note": "第8鄰限昌平東五路以西或崇德十二路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "18",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [],
+   "note": "第18鄰限崇德十路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "19",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [],
+   "note": "第19鄰限豐樂路以北或昌平東六路以西"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "12、30、31、33",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [
+    "四張犁國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "12、30、31、33",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [
+    "仁美國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "6、9、13、19-21、28",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [
+    "四張犁國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "6、9、13、19-21、28",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [
+    "仁美國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "17、24、26、29",
+   "level": "國小",
+   "school": "仁美國民小學",
+   "shared": [
+    "四張犁國民小學",
+    "松強國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "17、24、26、29",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [
+    "仁美國民小學",
+    "松強國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "17、24、26、29",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [
+    "仁美國民小學",
+    "四張犁國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "四民里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "1-4、11、12、14-16、22、23、25、30",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "同榮里",
+   "neighbors": "1-3、6-8、10、13、33",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [],
+   "note": "第11鄰限昌平路二段、更生巷、環中路一段指定門牌及豐樂五街（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "同榮里",
+   "neighbors": "11",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [],
+   "note": "第11鄰限昌平路二段、更生巷3號等及豐樂五街"
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "1、5、23",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "2",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [],
+   "note": "第2鄰限25米計畫道路以東"
+  },
+  {
+   "district": "北屯區",
+   "village": "后庄里",
+   "neighbors": "38",
+   "level": "國小",
+   "school": "四張犁國民小學",
+   "shared": [],
+   "note": "第38鄰限25米計畫道路以東"
+  },
+  {
+   "district": "北屯區",
+   "village": "和平里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "軍功國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東山里",
+   "neighbors": "8-11",
+   "level": "國小",
+   "school": "軍功國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "民政里",
+   "neighbors": "8、9",
+   "level": "國小",
+   "school": "軍功國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "廍子里",
+   "neighbors": "10-12",
+   "level": "國小",
+   "school": "軍功國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "北屯里",
+   "neighbors": "2-4、7、10、12-14、16、18",
+   "level": "國小",
+   "school": "北屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "北京里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "北屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "三光里",
+   "neighbors": "1-5、15、16",
+   "level": "國小",
+   "school": "北屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "北興里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "北屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平和里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "文心國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平陽里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "文心國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平德里",
+   "neighbors": "1-8、13-15、17-21、22、23",
+   "level": "國小",
+   "school": "文心國民小學",
+   "shared": [],
+   "note": "第16鄰限天津路以北（另列）"
+  },
+  {
+   "district": "北屯區",
+   "village": "平德里",
+   "neighbors": "16",
+   "level": "國小",
+   "school": "文心國民小學",
+   "shared": [],
+   "note": "第16鄰限天津路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "平德里",
+   "neighbors": "9-12",
+   "level": "國小",
+   "school": "賴厝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "平德里",
+   "neighbors": "16",
+   "level": "國小",
+   "school": "賴厝國民小學",
+   "shared": [],
+   "note": "第16鄰限天津路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "松竹里",
+   "neighbors": "11、19、20、24",
+   "level": "國小",
+   "school": "文心國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "大坑里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "大坑國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "東山里",
+   "neighbors": "1-7",
+   "level": "國小",
+   "school": "大坑國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "民德里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "大坑國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "廍子里",
+   "neighbors": "1-9、13-23",
+   "level": "國小",
+   "school": "廍子國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松強里",
+   "neighbors": "2、4-8、10-17",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁和里",
+   "neighbors": "7",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": "第7鄰限崇德路三段以東、崇德八路以北"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "5",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "2",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": "第2鄰限昌平東六路以東、環中路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "8",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": "第8鄰限昌平東五路以東、崇德十二路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "18",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": "第18鄰限崇德十路以南"
+  },
+  {
+   "district": "北屯區",
+   "village": "仁美里",
+   "neighbors": "19",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": "第19鄰限豐樂路以南、昌平東六路以東"
+  },
+  {
+   "district": "北屯區",
+   "village": "松茂里",
+   "neighbors": "1-5、11-16",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "松勇里",
+   "neighbors": "6-9、16-19",
+   "level": "國小",
+   "school": "松強國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何源里",
+   "neighbors": "1-17、20-33",
+   "level": "國小",
+   "school": "重慶國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何福里",
+   "neighbors": "14-16、18、19",
+   "level": "國小",
+   "school": "重慶國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "永安里",
+   "neighbors": "15-25、28-36、38-46",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "林厝里",
+   "neighbors": "8、11、12、14、15",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [],
+   "note": "第2鄰為國安與永安共同學區（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "林厝里",
+   "neighbors": "2",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [
+    "永安國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "林厝里",
+   "neighbors": "2",
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [
+    "國安國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福林里",
+   "neighbors": "13-18、20-22、25-27",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [],
+   "note": "第19、28-35鄰為國安與永安共同學區（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "福林里",
+   "neighbors": "19",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [
+    "永安國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福林里",
+   "neighbors": "28-35",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [
+    "永安國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福林里",
+   "neighbors": "19",
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [
+    "國安國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福林里",
+   "neighbors": "28-35",
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [
+    "國安國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福瑞里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福聯里",
+   "neighbors": "1-6、9-14",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福恩里",
+   "neighbors": "18",
+   "level": "國小",
+   "school": "國安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "逢甲里",
+   "neighbors": "1-22",
+   "level": "國小",
+   "school": "上石國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "逢福里",
+   "neighbors": "19",
+   "level": "國小",
+   "school": "上石國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "上石里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "上石國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "上安里",
+   "neighbors": "13",
+   "level": "國小",
+   "school": "上石國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "上安里",
+   "neighbors": "15",
+   "level": "國小",
+   "school": "上石國民小學",
+   "shared": [],
+   "note": "第15鄰限上仁街159巷、上明一街、青海路二段、至善路指定路段"
+  },
+  {
+   "district": "西屯區",
+   "village": "永安里",
+   "neighbors": "8-10",
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "逢甲里",
+   "neighbors": "24、25、27、28",
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "逢福里",
+   "neighbors": "20-27、29-32",
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "潮洋里",
+   "neighbors": "1",
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": "第1鄰限環中路二段、環中路三段80號、臺灣大道三段、四段12號、16巷及青海南街159、221、223號"
+  },
+  {
+   "district": "西屯區",
+   "village": "西安里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "西平里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "西墩里",
+   "neighbors": "1-12、14-22、24-27、30",
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "至善里",
+   "neighbors": "1-7",
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "鵬程里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "西屯國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福林里",
+   "neighbors": "1-12、23、24",
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [],
+   "note": "第19、28-35鄰為永安與國安共同學區（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "福安里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福雅里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "永安里",
+   "neighbors": "1-7、11-14、26、27、37",
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "林厝里",
+   "neighbors": "1、3-7、9、10、13",
+   "level": "國小",
+   "school": "永安國民小學",
+   "shared": [],
+   "note": "第2鄰為永安與國安共同學區（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "上安里",
+   "neighbors": "1-12、14、16-23",
+   "level": "國小",
+   "school": "上安國民小學",
+   "shared": [],
+   "note": "第15鄰限至善路82巷以西、至善路106巷以南及上仁街指定門牌（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "上安里",
+   "neighbors": "15",
+   "level": "國小",
+   "school": "上安國民小學",
+   "shared": [],
+   "note": "第15鄰限至善路82巷以西、至善路106巷以南"
+  },
+  {
+   "district": "西屯區",
+   "village": "至善里",
+   "neighbors": "8-21",
+   "level": "國小",
+   "school": "上安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "西墩里",
+   "neighbors": "13、23、28、29",
+   "level": "國小",
+   "school": "上安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "潮洋里",
+   "neighbors": "1",
+   "level": "國小",
+   "school": "上安國民小學",
+   "shared": [],
+   "note": "第1鄰限青海南街1至157奇數號及黎明路三段"
+  },
+  {
+   "district": "西屯區",
+   "village": "逢福里",
+   "neighbors": "1-18、33-35",
+   "level": "國小",
+   "school": "長安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "惠來里",
+   "neighbors": "11",
+   "level": "國小",
+   "school": "長安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何仁里",
+   "neighbors": "10、21-25、29、30、34-37",
+   "level": "國小",
+   "school": "長安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大河里",
+   "neighbors": "2、3、13、16-20",
+   "level": "國小",
+   "school": "長安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "上德里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "惠來國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "惠來里",
+   "neighbors": "1、2、10、13、14、16、18、21-34、41-44",
+   "level": "國小",
+   "school": "惠來國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "惠來里",
+   "neighbors": "3-7、12、13、15、17、19-20、45-54",
+   "level": "國小",
+   "school": "惠來國民小學",
+   "shared": [
+    "惠文國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "惠來里",
+   "neighbors": "3-7、12、13、15、17、19-20、45-54",
+   "level": "國小",
+   "school": "惠文國民小學",
+   "shared": [
+    "惠來國民小學"
+   ],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "惠來里",
+   "neighbors": "8、9、35-40、55-58",
+   "level": "國小",
+   "school": "惠文國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何安里",
+   "neighbors": "25-27、33",
+   "level": "國小",
+   "school": "惠來國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何安里",
+   "neighbors": "1-24、28-32、34-36",
+   "level": "國小",
+   "school": "何厝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何厝里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "何厝國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "港尾里",
+   "neighbors": "1-12、14、27、29",
+   "level": "國小",
+   "school": "泰安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "廣福里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "泰安國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "仁愛里",
+   "neighbors": "4",
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": "第4鄰限四平路36號及中清路二段165號"
+  },
+  {
+   "district": "北屯區",
+   "village": "新平里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "北屯區",
+   "village": "水湳里",
+   "neighbors": "7-11、23",
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大河里",
+   "neighbors": "6-11、14、21-23",
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": "第15鄰限河南路以東（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "大河里",
+   "neighbors": "15",
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": "第15鄰限河南路以東"
+  },
+  {
+   "district": "西屯區",
+   "village": "何源里",
+   "neighbors": "18、19",
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大石里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大鵬里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大福里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "大鵬國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何仁里",
+   "neighbors": "1-9、11-20、26-28、31-33",
+   "level": "國小",
+   "school": "大仁國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何德里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "大仁國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何福里",
+   "neighbors": "3、10-13、17、20、21",
+   "level": "國小",
+   "school": "大仁國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "大河里",
+   "neighbors": "4、5、12",
+   "level": "國小",
+   "school": "大仁國民小學",
+   "shared": [],
+   "note": "第15鄰限河南路以西（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "大河里",
+   "neighbors": "15",
+   "level": "國小",
+   "school": "大仁國民小學",
+   "shared": [],
+   "note": "第15鄰限河南路以西"
+  },
+  {
+   "district": "西屯區",
+   "village": "福和里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "協和國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福中里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "協和國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "福恩里",
+   "neighbors": "1-17、19-24",
+   "level": "國小",
+   "school": "協和國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "協和里",
+   "neighbors": "1-12",
+   "level": "國小",
+   "school": "協和國民小學",
+   "shared": [],
+   "note": "第13鄰以上屬分校"
+  },
+  {
+   "district": "西屯區",
+   "village": "福聯里",
+   "neighbors": "7、8",
+   "level": "國小",
+   "school": "東海國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何明里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "忠明國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何南里",
+   "neighbors": "1、2、4-6",
+   "level": "國小",
+   "school": "忠明國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何福里",
+   "neighbors": "1、2、4-9",
+   "level": "國小",
+   "school": "中華國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何南里",
+   "neighbors": "3、7-25",
+   "level": "國小",
+   "school": "東興國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "何成里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "東興國民小學",
+   "shared": [],
+   "note": null
+  },
+  {
+   "district": "西屯區",
+   "village": "潮洋里",
+   "neighbors": "2-9、11-21",
+   "level": "國小",
+   "school": "黎明國民小學",
+   "shared": [],
+   "note": "第1鄰限臺灣大道以南（另列）"
+  },
+  {
+   "district": "西屯區",
+   "village": "潮洋里",
+   "neighbors": "1",
+   "level": "國小",
+   "school": "黎明國民小學",
+   "shared": [],
+   "note": "第1鄰限臺灣大道以南"
+  },
+  {
+   "district": "西屯區",
+   "village": "龍潭里",
+   "neighbors": null,
+   "level": "國小",
+   "school": "黎明國民小學",
+   "shared": [],
+   "note": null
+  }
+ ],
+ "fullSchools": {
+  "status": "unknown",
+  "year": "115學年度",
+  "schools": [],
+  "note": "額滿學校名單尚未取得，不猜測。"
+ }
+}

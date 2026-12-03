@@ -2,7 +2,7 @@
 // 生活機能與安寧度沿用已驗證評分（places.ts）；學校／醫療／停車／嫌惡設施依企劃書 7.3 的門檻與權重。
 import { AppError } from "./errors";
 import { clamp, distScore, round } from "./stats";
-import type { Facet, FacetSub, GeoSuggestion, LocationCard, LocationCardDraft, PlaceInfo, Places, RentRef } from "./types";
+import type { Facet, FacetSub, GeoSuggestion, LocationCard, LocationCardDraft, PlaceInfo, Places, RentRef, ReportV3 } from "./types";
 import type { RentIndex } from "./market";
 
 export interface LocationStoreLike {
@@ -17,7 +17,9 @@ export interface LocationDeps {
   fetchPlaces: (lat: number, lng: number) => Promise<Places>;
   search: (q: string) => Promise<GeoSuggestion[]>;
   geocode: (q: { city: string | null; district: string | null; road: string | null; address: string | null }) => Promise<{ lat: number; lng: number } | null>;
-  reverse?: (lat: number, lng: number) => Promise<{ city: string | null; district: string | null; road: string | null } | null>;
+  reverse?: (lat: number, lng: number) => Promise<{ city: string | null; district: string | null; road: string | null; village?: string | null } | null>;
+  /** 企劃書 v3 決策報告（價格、學區、災害、交通）；沒有注入就不產生 v3 欄位 */
+  report?: (place: PlaceInfo, places: Places | null) => Promise<ReportV3>;
   store: LocationStoreLike;
 }
 
@@ -31,6 +33,7 @@ export interface SelectionInput {
   road?: string | null;
   approx: boolean;
   precision?: "exact" | "road" | "district";
+  village?: string | null;
 }
 
 const fmtDist = (m: number | null | undefined): string => (m == null ? "未說明" : m < 1000 ? `${m} 公尺` : `${(m / 1000).toFixed(1)} 公里`);
@@ -44,7 +47,13 @@ function parseCityDistrict(text: string): { city: string | null; district: strin
   return { city, district };
 }
 
-const SCHOOL_NOTE = "這是距離，不是學區範圍；就讀學校請以教育局公告為準。";
+/** 從查詢文字拆出路名（如「水漣 軍福十三路」→ 軍福十三路）；退路估算用，拆不到就 null */
+function parseRoad(text: string): string | null {
+  const m = text.normalize("NFKC").replace(/台/g, "臺").match(/[一-鿿]{1,8}?(?:大道|路|街)(?:[一二三四五六七八九十]+段)?/);
+  return m?.[0] ?? null;
+}
+
+const SCHOOL_NOTE = "這是距離，不是學區範圍；就讀學校請以教育局公告為準，真學區見「學區診斷」。";
 const FLOOD_DETAIL = "未說明：目前沒有接入公開的淹水資料，本項不代表沒有淹水風險。";
 
 /**
@@ -102,7 +111,7 @@ export function buildFacets(places: Places | null, rentRef: RentRef | null): Fac
     })),
   };
 
-  /* 學校（企劃書 7.3：只評距離，級別加權） */
+  /* 學校：v3 取消距離加權評分（改由真學區診斷取代）；名稱與距離保留在明細展開，pct 一律為 null */
   const schoolCats = ["school_elem", "school_junior", "school_senior", "school", "kindergarten"] as const;
   const schoolCount = schoolCats.reduce((n, c) => n + cnt(c), 0);
   const schoolNearestCat = schoolCats
@@ -111,22 +120,17 @@ export function buildFacets(places: Places | null, rentRef: RentRef | null): Fac
     .sort((a, b) => (a.d ?? 0) - (b.d ?? 0))[0];
   const school: Facet = !g.mid ? groupNa("school", "學校") : {
     key: "school", label: "學校",
-    pct: pctOf(100 * (
-      0.40 * distScore(near("school_elem"), 300, 1000)
-      + 0.30 * distScore(near("school_junior"), 500, 1500)
-      + 0.20 * distScore(near("kindergarten"), 300, 800)
-      + 0.10 * distScore(near("school_senior"), 800, 2000)
-    )),
+    pct: null,
     nearest: minOf(schoolCats.map((c) => near(c))),
     count: schoolCount,
     detail: schoolCount
       ? `最近的是 ${schoolNearestCat?.name ?? "學校"} ${fmtDist(schoolNearestCat?.d)}・附近共 ${schoolCount} 間學校與幼兒園。${SCHOOL_NOTE}`
       : `查詢範圍內查無學校（OSM）。${SCHOOL_NOTE}`,
     subs: [
-      { label: "國小", pct: ds(near("school_elem"), 300, 1000), nearest: near("school_elem"), count: cnt("school_elem") },
-      { label: "國中", pct: ds(near("school_junior"), 500, 1500), nearest: near("school_junior"), count: cnt("school_junior") },
-      { label: "幼兒園", pct: ds(near("kindergarten"), 300, 800), nearest: near("kindergarten"), count: cnt("kindergarten") },
-      { label: "高中職", pct: ds(near("school_senior"), 800, 2000), nearest: near("school_senior"), count: cnt("school_senior") },
+      { label: "國小", pct: null, nearest: near("school_elem"), count: cnt("school_elem") },
+      { label: "國中", pct: null, nearest: near("school_junior"), count: cnt("school_junior") },
+      { label: "幼兒園", pct: null, nearest: near("kindergarten"), count: cnt("kindergarten") },
+      { label: "高中職", pct: null, nearest: near("school_senior"), count: cnt("school_senior") },
     ],
   };
 
@@ -203,7 +207,7 @@ async function resolvePlace(input: { selection?: SelectionInput; query?: string 
     return {
       name: sel.name, displayName: sel.displayName ?? null,
       city: sel.city ?? null, district: sel.district ?? null, road: sel.road ?? null,
-      lat: sel.lat, lng: sel.lng, approx: precision !== "exact", precision,
+      lat: sel.lat, lng: sel.lng, approx: precision !== "exact", precision, village: sel.village ?? null,
     };
   }
   const query = (input.query ?? "").trim();
@@ -213,31 +217,40 @@ async function resolvePlace(input: { selection?: SelectionInput; query?: string 
   const first = hits[0];
   if (first) {
     const precision = first.approx ? "road" : "exact";
-    return { name: first.label, displayName: first.displayName, city: first.city, district: first.district, road: first.road, lat: first.lat, lng: first.lng, approx: first.approx, precision };
+    return { name: first.label, displayName: first.displayName, city: first.city, district: first.district, road: first.road, lat: first.lat, lng: first.lng, approx: first.approx, precision: first.layer === "local" ? "road" : precision, village: first.village ?? null };
   }
   const parsed = parseCityDistrict(query);
-  const g = await deps.geocode({ city: parsed.city, district: parsed.district, road: null, address: query }).catch(() => null);
+  const road = parseRoad(query); // 三層都沒找到社區名稱時，用查詢裡的路名估算（標約略位置）
+  const g = await deps.geocode({ city: parsed.city, district: parsed.district, road, address: query }).catch(() => null);
   if (g) {
     const rest = query.replace(parsed.city ?? "", "").replace(parsed.district ?? "", "").trim();
     const precision: "road" | "district" = rest ? "road" : "district";
-    return { name: query, displayName: null, city: parsed.city, district: parsed.district, road: null, lat: g.lat, lng: g.lng, approx: true, precision };
+    return { name: query, displayName: null, city: parsed.city, district: parsed.district, road, lat: g.lat, lng: g.lng, approx: true, precision };
   }
   throw new AppError("NOT_FOUND", "找不到這個地點。換個打法試試（例如加上縣市或路段），或直接打附近的路名或行政區。");
 }
 
 /** 行政區／路段缺漏時以座標反查補上（租金行情需要行政區對上實價登錄欄位） */
 async function fillAdmin(place: PlaceInfo, deps: LocationDeps): Promise<PlaceInfo> {
-  if (!deps.reverse || (place.city && place.district)) return place;
+  // 行政區、路段、里（學區診斷用）任一缺漏就以座標反查補上
+  if (!deps.reverse || (place.city && place.district && place.village)) return place;
   const rev = await deps.reverse(place.lat, place.lng).catch(() => null);
   if (!rev) return place;
-  return { ...place, city: place.city ?? rev.city, district: place.district ?? rev.district, road: place.road ?? rev.road };
+  return { ...place, city: place.city ?? rev.city, district: place.district ?? rev.district, road: place.road ?? rev.road, village: place.village ?? rev.village ?? null };
 }
 
 export async function buildLocationCard(input: { selection?: SelectionInput; query?: string }, deps: LocationDeps): Promise<{ card: LocationCard; reused: boolean }> {
   const place = await fillAdmin(await resolvePlace(input, deps), deps);
   const sourceId = `${place.lat.toFixed(4)},${place.lng.toFixed(4)}`;
   const cached = await deps.store.findRecent("place", sourceId);
-  if (cached) return { card: cached, reused: true };
+  if (cached) {
+    // 舊版（v3 之前）建立的卡片補上決策報告診斷
+    if (!cached.v3 && deps.report) {
+      const v3 = await deps.report(cached.place.village ? cached.place : { ...cached.place, village: place.village }, cached.places).catch(() => undefined);
+      if (v3) return { card: await deps.store.update({ ...cached, v3 }), reused: true };
+    }
+    return { card: cached, reused: true };
+  }
 
   const notes: string[] = [];
   if (place.approx) notes.push("這是約略位置，週邊數字以該點計算；補上詳細地址可以修正。");
@@ -255,7 +268,8 @@ export async function buildLocationCard(input: { selection?: SelectionInput; que
     notes.push(`週邊分析暫時無法使用：${placesError}`);
   }
   const rentRef = place.city && place.district ? deps.rentIndex.districtReference(place.city, place.district) : null;
-  const draft: LocationCardDraft = { place, places, facets: buildFacets(places, rentRef), rentRef, notes, placesError };
+  const v3 = deps.report ? await deps.report(place, places).catch(() => undefined) : undefined;
+  const draft: LocationCardDraft = { place, places, facets: buildFacets(places, rentRef), rentRef, notes, placesError, ...(v3 ? { v3 } : {}) };
   return { card: await deps.store.save(draft), reused: false };
 }
 
@@ -268,12 +282,12 @@ export async function refineLocationCard(card: LocationCard, address: string, de
   let place: PlaceInfo;
   if (first) {
     const precision = first.approx ? "road" : "exact";
-    place = { ...card.place, displayName: first.displayName, city: first.city ?? card.place.city, district: first.district ?? card.place.district, road: first.road ?? card.place.road, lat: first.lat, lng: first.lng, approx: first.approx, precision };
+    place = { ...card.place, displayName: first.displayName, city: first.city ?? card.place.city, district: first.district ?? card.place.district, road: first.road ?? card.place.road, lat: first.lat, lng: first.lng, approx: first.approx, precision: first.layer === "local" ? "road" : precision, village: first.village ?? null };
   } else {
     const parsed = parseCityDistrict(q);
     const g = await deps.geocode({ city: card.place.city ?? parsed.city, district: card.place.district ?? parsed.district, road: null, address: q }).catch(() => null);
     if (!g) throw new AppError("NOT_FOUND", "用這個地址還是找不到位置，再換個打法試試（例如只打路段）。");
-    place = { ...card.place, lat: g.lat, lng: g.lng, approx: true, precision: "road" };
+    place = { ...card.place, lat: g.lat, lng: g.lng, approx: true, precision: "road", village: null };
   }
   place = await fillAdmin(place, deps);
   let places: Places | null = null;
@@ -287,7 +301,8 @@ export async function refineLocationCard(card: LocationCard, address: string, de
   const rentRef = place.city && place.district ? deps.rentIndex.districtReference(place.city, place.district) : card.rentRef;
   const notes = card.notes.filter((n) => !n.startsWith("這是約略位置"));
   if (place.approx) notes.unshift("這是約略位置，週邊數字以該點計算；補上詳細地址可以修正。");
-  const updated: LocationCard = { ...card, place, places, facets: buildFacets(places, rentRef), rentRef, notes, placesError };
+  const v3 = deps.report ? await deps.report(place, places).catch(() => undefined) : undefined;
+  const updated: LocationCard = { ...card, place, places, facets: buildFacets(places, rentRef), rentRef, notes, placesError, ...(v3 ? { v3 } : {}) };
   return deps.store.update(updated);
 }
 
@@ -297,8 +312,9 @@ export async function refreshLocationPlaces(card: LocationCard, deps: LocationDe
   try { raw = await deps.fetchPlaces(card.place.lat, card.place.lng); }
   catch (e) { throw new AppError("PLACES_UNAVAILABLE", e instanceof Error ? e.message : "週邊資料暫時查不到", 502); }
   const places: Places = { ...raw, approxLocation: card.place.approx };
+  const v3 = deps.report ? await deps.report(card.place, places).catch(() => undefined) : undefined;
   const updated: LocationCard = {
-    ...card, places, facets: buildFacets(places, card.rentRef), placesError: null,
+    ...card, places, facets: buildFacets(places, card.rentRef), placesError: null, ...(v3 ? { v3 } : {}),
     notes: (card.notes ?? []).filter((n) => !n.startsWith("週邊分析暫時無法使用") && !n.startsWith("週邊資料有一部分查詢失敗")),
   };
   return deps.store.update(updated);

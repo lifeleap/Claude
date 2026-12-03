@@ -38,6 +38,12 @@ const TYPE_LABEL: Record<string, string> = {
   park: "公園", university: "學校", school: "學校", hospital: "醫院", mall: "商場", supermarket: "超市",
 };
 
+/** 戶政里：Nominatim 在臺灣把里放在 neighbourhood（例如「惠來里」）；不是以「里／村」結尾就不採用 */
+function villageOf(a: NonNullable<NominatimItem["address"]>): string | null {
+  const v = a.neighbourhood ?? null;
+  return v && /[里村]$/.test(v) ? v.replace(/台/g, "臺") : null;
+}
+
 function toSuggestion(item: NominatimItem): GeoSuggestion | null {
   const lat = Number(item.lat), lng = Number(item.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !item.display_name) return null;
@@ -54,6 +60,7 @@ function toSuggestion(item: NominatimItem): GeoSuggestion | null {
     displayName: item.display_name,
     typeLabel: TYPE_LABEL[item.type ?? ""] ?? (item.class === "amenity" ? "地標" : item.class === "shop" ? "店家" : "地點"),
     lat, lng, city, district, road, approx, placeId: null,
+    village: villageOf(a), layer: "osm",
   };
 }
 
@@ -92,7 +99,7 @@ export async function reverseGeocode(
   lat: number,
   lng: number,
   { fetchImpl = fetch, userAgent = "LocationCheck/1.0" }: { fetchImpl?: FetchImpl; userAgent?: string } = {},
-): Promise<{ city: string | null; district: string | null; road: string | null } | null> {
+): Promise<{ city: string | null; district: string | null; road: string | null; village: string | null } | null> {
   try {
     await throttle();
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
@@ -104,6 +111,7 @@ export async function reverseGeocode(
       city: (a.city ?? a.county ?? a.state ?? null)?.replace(/台/g, "臺") ?? null,
       district: a.suburb ?? a.city_district ?? a.town ?? a.village ?? a.borough ?? null,
       road: a.road ?? null,
+      village: villageOf(a),
     };
   } catch { return null; }
 }

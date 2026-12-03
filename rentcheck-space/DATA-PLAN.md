@@ -1,5 +1,32 @@
 # Data Plan
 
+## 2026-12-03 發布 v3 M1＋設計提升＋Google 主搜尋（本次發布）
+- 發布內容：企劃書 v3 M1 買房決策報告、Unslop 輕度 polish、Google Places 改主要搜尋（無金鑰提示＋設定頁 5 步驟指引、金鑰只存裝置瀏覽器）、學區對照表補北屯／西屯共 300 筆（來源：臺中市政府教育局學區查詢 115 學年度，URL 見 school-zones.json 內 source）
+- 唯一額外調整：主按鈕（.lc-btn.primary）底色改用新變數 --accent-btn，淺色 #C8402A（白字對比約 5.0:1，原 #E4572E 約 3.7:1）、深色維持 #FF7A45；其餘顏色、文案、功能、排版不動，server 邏輯與資料未改
+
+## 2026-12-02 企劃書 v3 M1（買房決策報告；尚待總管驗收，未發布）
+- 權威規格：~/workspace/rentcheck/docs/企劃書-v3.md；完整驗證與未完成事項見 ~/workspace/rentcheck/docs/claude-v3-m1-report.md
+- 價格診斷：server/src/data/lvr-sales.json（內政部實價登錄買賣 Open Data 季批次，115S3，由 data/build/build-lvr-sales.mjs 產生，可重跑）；server/src/lib/lvr.ts 同路段（不足 5 筆放寬行政區）＋同建物型態、近 12 個月、排除備註特殊交易、近四季走勢；新動作 priceCheck（開價對照）
+- 學區診斷：server/src/data/school-zones.json（目前覆蓋 0 個行政區：找不到教育局機器可讀檔，一律「未說明」）；轉換腳本 data/build/build-school-zones.mjs，取得官方 CSV 後轉入即可
+- 災害風險：液化接地調中心 ArcGIS 介接服務點查（server/src/lib/hazard.ts）；淹水潛勢無法驗證介接，標未說明＋官方連結；活動斷層無來源不顯示
+- 搜尋：server/src/lib/search.ts 本地社區索引（communities.json，預售屋備查建案＋預售成交建案名稱，無座標，命中後以坐落街道走 Nominatim 補約略座標）→ Nominatim（OSM）
+- 新動作：priceCheck、diagnose；health 增加 lvrData／communityIndex／schoolZones；createCard 回傳卡片增加 v3 欄位（舊欄位語意不變）
+- 取消：v2 學校距離加權評分（school 面向 pct 一律 null，名稱與距離保留在明細）
+
+## 2026-12-02 恢復 Google Places 搜尋（使用者要求，推翻上一節的暫停決定）
+- 背景：使用者實測 Nominatim 查不到社區名稱（「水漣」「順天大順」都查不到正確地點），搜尋不到社區名稱功能就沒意義，要求改回 Google Maps Places 搜尋
+- 做法：沿用企劃書 v2 的瀏覽器直呼路線——設定頁 `#/settings` 恢復（搜尋框下方有「搜尋設定」入口）：貼金鑰欄位＋測試並儲存（先呼叫一次 Autocomplete 驗證，通過才存）＋清除金鑰；金鑰只存裝置 localStorage `lc.gkey`，瀏覽器直接呼叫 Google，不經過伺服器、不進網址與分享連結
+- 搜尋流程：有金鑰時 SearchBox 走 googleAutocomplete（debounce 0.4s、帶 session token，token 在選定地點呼叫 Place Details 後換新，整輪只收一次詳情費），點選建議以 googleDetails 取精確座標再產卡；Google 失敗時自動退回 Nominatim 並在畫面明示原因、無結果時也退回；沒有金鑰時走 Nominatim（debounce 0.8s），搜尋框下方明示目前來源（Google Maps／OpenStreetMap）
+- 「在 Google Maps 開啟」連結保留：Nominatim 建議用座標版 URL；Google 建議尚未解析座標，改用官方 Maps URLs 的 `query=<名稱>&query_place_id=<placeId>` 形式；報告頁、比較頁照舊用座標版
+- 伺服器端 google.ts 與 searchPlaces／resolveGooglePlace 的 googleKey 代理保留未啟用（相容用），新前端不經伺服器
+- 實測限制：真金鑰流程需使用者自備金鑰才能端到端驗證（金鑰需 Google Cloud 綁計費帳戶）；無金鑰 Nominatim 流程照常實測
+
+## 2026-12-02 改用 Google Maps 連結、暫停 Places API（使用者要求；已被上一節推翻）
+- 背景：Google Maps API 需開計費帳戶綁信用卡、非完全免費；先不串 API，等功能完善後再串
+- 搜尋：只走 Nominatim（免費、免金鑰）；設定頁（貼金鑰欄位與說明）與搜尋框的「設定 Google 金鑰」入口已移除，`#/settings` 路由移除；前端 Google 直呼函式（googleAutocomplete／googleDetails／googleKeySaved）與伺服器 google.ts、searchPlaces／resolveGooglePlace 的 googleKey 參數保留但未啟用，之後串 API 時接回
+- 新增「在 Google Maps 開啟」連結：用官方 Maps URLs API `https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`（免金鑰；手機開 Maps App、桌機開網頁版），出現在搜尋建議清單每筆、報告頁標頭、比較頁每個地點標頭、首頁比較清單
+- 其餘功能不動：報告、比較、租金試算、面向佔比照舊
+
 ## 2026-12-02 依企劃書 v2 重建（權威規格：~/workspace/rentcheck/docs/企劃書-v2.md v2.0）
 - 演算法：生活機能／安寧度／行情比對沿用已驗證程式（7.1）；學校／醫療／停車／嫌惡設施改照 7.3 門檻與權重計分（學校以名稱分級：國小 0.40／國中 0.30／幼兒園 0.20／高中職 0.10；醫療：診所 0.40／藥局 0.25／醫院 0.35；停車：最近距離與 300m 內數量各半，排除 access=private|customers；嫌惡設施同類只扣最嚴重一階）；學校固定註明「這是距離，不是學區範圍」
 - Overpass 拆三組並行（近 ≤1000m／中 ≤1500m／遠 ≤3000m，places.ts buildQueries），單組失敗只影響依賴該組的面向（Places.groups），三組全失敗才整份標未說明；輸出達 1500 筆上限標 truncated；明細預設 8 筆可看全部（sample 仍保留最近 60 筆）

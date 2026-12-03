@@ -7,10 +7,15 @@ import * as schema from "./schema";
 import { AppError } from "./lib/errors";
 import { buildLocationCard, refineLocationCard, refreshLocationPlaces, type LocationDeps, type LocationStoreLike } from "./lib/card";
 import { fetchPlaces } from "./lib/places";
-import { geocodeRoad, reverseGeocode, searchPlaces } from "./lib/nominatim";
+import { geocodeRoad, reverseGeocode } from "./lib/nominatim";
+import { searchAll } from "./lib/search";
+import { communityInfo } from "./lib/community";
 import { resolveGooglePlace, searchGooglePlaces } from "./lib/google";
 import { rentIndex } from "./lib/market";
-import type { LocationCard, LocationCardDraft } from "./lib/types";
+import { lvrIndex, HOME_TYPES } from "./lib/lvr";
+import { buildReportV3 } from "./lib/report";
+import { schoolZoneInfo } from "./lib/school";
+import type { LocationCard, LocationCardDraft, PriceCheckResult } from "./lib/types";
 
 const ID_RE = /^[a-z0-9]{8}$/;
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"; // 去除易混淆字元（同原始 store）
@@ -101,9 +106,10 @@ function makeDeps(ctx: Ctx): LocationDeps {
   return {
     rentIndex: rentIndex(),
     fetchPlaces: (lat, lng) => fetchPlaces(lat, lng),
-    search: (q) => searchPlaces(q),
+    search: (q) => searchAll(q),
     geocode: (q) => geocodeRoad(q),
     reverse: (lat, lng) => reverseGeocode(lat, lng),
+    report: (place, places) => buildReportV3(place, places),
     store: makeStore(ctx),
   };
 }
@@ -125,6 +131,7 @@ const selectionSchema = z.object({
   road: z.string().max(40).nullish(),
   approx: z.boolean(),
   precision: z.enum(["exact", "road", "district"]).optional(),
+  village: z.string().max(20).nullish(),
 });
 
 const suggestionSchema = z.object({
@@ -138,11 +145,20 @@ const suggestionSchema = z.object({
   road: z.string().nullable(),
   approx: z.boolean(),
   placeId: z.string().nullable(),
+  village: z.string().nullable().optional(),
+  layer: z.enum(["local", "osm"]).optional(),
 });
 
 const healthResponse = z.object({
   ok: z.literal(true),
   rentData: z.object({ version: z.string(), seasons: z.array(z.string()), rows: z.number() }),
+  /** v3 新增：買賣實價登錄（價格診斷）、本地社區索引、學區對照表的版本與筆數 */
+  lvrData: z.object({
+    version: z.string(), seasons: z.array(z.string()), rows: z.number(),
+    registeredUntil: z.number().nullable(), coverageEnd: z.number(), builtAt: z.string(),
+  }),
+  communityIndex: z.object({ version: z.string(), count: z.number(), hasCoordinates: z.boolean() }),
+  schoolZones: z.object({ version: z.string(), status: z.string(), coverage: z.array(z.string()), zones: z.number(), updatedAt: z.string().nullable() }),
 });
 
 const cardResponse = z.object({ card: z.any(), reused: z.boolean() });
@@ -154,12 +170,21 @@ export const Actions = {
     response: healthResponse,
     async handler(): Promise<z.infer<typeof healthResponse>> {
       const idx = rentIndex();
-      return { ok: true as const, rentData: { version: idx.version, seasons: idx.seasons, rows: idx.count } };
+      const lvr = lvrIndex();
+      const ci = communityInfo();
+      const sz = schoolZoneInfo();
+      return {
+        ok: true as const,
+        rentData: { version: idx.version, seasons: idx.seasons, rows: idx.count },
+        lvrData: { version: lvr.version, seasons: lvr.seasons, rows: lvr.count, registeredUntil: lvr.registeredUntil, coverageEnd: lvr.coverageEnd, builtAt: lvr.builtAt },
+        communityIndex: { version: ci.version, count: ci.count, hasCoordinates: ci.hasCoordinates },
+        schoolZones: { version: sz.version, status: sz.status, coverage: sz.coverage, zones: sz.zones, updatedAt: sz.updatedAt },
+      };
     },
   }),
 
   searchPlaces: defineAction({
-    description: "依使用者輸入的文字搜尋地點建議（社區、地址、路名、地標、捷運站名皆可），供搜尋框下拉清單使用。帶 googleKey 時優先用 Google Maps 模糊搜尋，失敗或無結果時退回 OpenStreetMap（Nominatim），並以 engine 回報實際使用的來源。",
+    description: "依使用者輸入的文字搜尋地點建議（社區、地址、路名、地標、捷運站名皆可），供搜尋框下拉清單使用。帶 googleKey 時優先用 Google Maps 模糊搜尋；否則（或失敗、無結果時）走免費三層搜尋：本地社區索引（預售屋備查建案）→ OpenStreetMap（Nominatim），每筆以 layer 標示來源層。",
     request: z.object({ q: z.string().min(1).max(100), googleKey: z.string().max(200).optional() }),
     response: z.object({
       suggestions: z.array(suggestionSchema),
@@ -178,9 +203,9 @@ export const Actions = {
         } catch (e) {
           googleError = e instanceof Error ? e.message : "Google 搜尋失敗";
         }
-        return { suggestions: await searchPlaces(args.q), engine: "nominatim", googleError };
+        return { suggestions: await searchAll(args.q), engine: "nominatim", googleError };
       }
-      return { suggestions: await searchPlaces(args.q), engine: "nominatim", googleError: null };
+      return { suggestions: await searchAll(args.q), engine: "nominatim", googleError: null };
     },
   }),
 
@@ -262,6 +287,56 @@ export const Actions = {
       if (!createLimiter.take("create")) throw new Error("重試次數已達上限，請稍後再試");
       try {
         const updated = await refreshLocationPlaces(card, deps);
+        ctx.invalidateQueries();
+        return { card: updated };
+      } catch (e) {
+        throw toUserError(e);
+      }
+    },
+  }),
+
+  priceCheck: defineAction({
+    description: "把使用者看的房子開價（總價、坪數，可扣車位價）對照這張地點卡同路段（樣本不足放寬到同行政區）、同建物型態近一年的實價登錄成交單價：比中位數貴／便宜幾 %、落在第幾百分位。樣本少於 5 筆時回傳樣本不足、不下判斷。",
+    request: z.object({
+      id: z.string().max(20),
+      type: z.enum(HOME_TYPES as [string, ...string[]]),
+      totalWan: z.number().min(10).max(1_000_000),
+      ping: z.number().min(1).max(1000),
+      parkingWan: z.number().min(0).max(100_000).optional(),
+      age: z.enum(["all", "new", "old"]).optional(),
+    }),
+    response: z.object({ result: z.any() }),
+    async handler(ctx, args): Promise<{ result: PriceCheckResult }> {
+      const card = await makeStore(ctx).get(args.id);
+      if (!card) throw new Error("找不到這張卡片");
+      const parking = args.parkingWan ?? 0;
+      if (parking >= args.totalWan) throw new Error("車位價格不能大於或等於總價");
+      return {
+        result: lvrIndex().check(card.place, {
+          type: args.type as "大樓" | "華廈" | "公寓" | "透天", age: args.age ?? "all", totalWan: args.totalWan, parkingWan: parking, ping: args.ping,
+        }),
+      };
+    },
+  }),
+
+  diagnose: defineAction({
+    description: "重新產生這張地點卡的決策報告診斷（價格、學區、災害風險、交通）並存回卡片；舊版卡片或診斷資料來源暫時失敗時使用。",
+    request: z.object({ id: z.string().max(20) }),
+    response: z.object({ card: z.any() }),
+    async handler(ctx, args) {
+      const deps = makeDeps(ctx);
+      const card = await deps.store.get(args.id);
+      if (!card) throw new Error("找不到這張卡片");
+      if (!createLimiter.take("create")) throw new Error("重試次數已達上限，請稍後再試");
+      try {
+        // 里可能沒存到（舊卡）：用座標反查補上，學區診斷需要
+        let place = card.place;
+        if (!place.village && deps.reverse) {
+          const rev = await deps.reverse(place.lat, place.lng).catch(() => null);
+          if (rev?.village) place = { ...place, village: rev.village };
+        }
+        const v3 = await buildReportV3(place, card.places);
+        const updated = await deps.store.update({ ...card, place, v3 });
         ctx.invalidateQueries();
         return { card: updated };
       } catch (e) {

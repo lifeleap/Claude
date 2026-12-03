@@ -1,13 +1,18 @@
-// 地點健檢前端（企劃書 v2）：搜尋 → 報告（各面向佔比＋子項細條＋明細）→ 比較。
-// 路由用 URL hash：報告 #/p?lat=&lng=&n=、比較 #/compare?p=，連結可分享且不含金鑰。
-// Google 金鑰只存瀏覽器 localStorage，由瀏覽器直接呼叫 Google Places，不經過伺服器。
+// 地點健檢前端（企劃書 v3 M1）：搜尋 → 決策報告（一句話結論、價格、學區、災害、交通、生活）→ 決策比較表。
+// 路由用 URL hash：報告 #/p?lat=&lng=&n=、比較 #/compare?p=、設定 #/settings，連結可分享。
+// 搜尋：設定頁貼上 Google API 金鑰（只存裝置瀏覽器 localStorage、不經過伺服器）時走 Google Places 瀏覽器直呼
+// （Autocomplete 帶 session token，選定後 Place Details 取精確座標，社區名稱也查得到）；
+// Google 是主要搜尋路徑：沒有金鑰時搜尋框下方明確提示「設定 Google 金鑰」並附設定頁入口；
+// 沒有金鑰或 Google 失敗／無結果時才退回 OpenStreetMap／Nominatim，搜尋框下方永遠明示目前搜尋來源。
+// 每個地點另提供「在 Google Maps 開啟」連結（官方 Maps URLs，免金鑰）。
 // 所有外部內容都透過 React 文字節點渲染（等同 textContent 政策，無 XSS 面）。
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiRequest } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
-import type { Facet, GeoSuggestion, LocationCard, Market } from "../../server/src/lib/types";
+import type { Facet, GeoSuggestion, LocationCard, Market, PriceCheckResult } from "../../server/src/lib/types";
+import { Chevron, HazardSection, HazardSummary, HeadlineBox, PriceSection, PriceSummaryTable, ReportSources, SchoolSection, SchoolSummary, TransitSection, TransitSummary } from "./Report";
 import type { SelectionInput } from "../../server/src/lib/card";
 
 const FIELDS = actionFields<typeof Actions>();
@@ -63,7 +68,17 @@ function parseEntries(p: string): CompareEntry[] {
 const placeHash = (name: string, lat: number, lng: number, precision?: string): string =>
   `#/p?lat=${lat}&lng=${lng}&n=${encodeURIComponent(name)}${precision && precision !== "exact" ? `&a=${precision}` : ""}`;
 
-/* ---------- Google Places（瀏覽器直呼，金鑰不經過伺服器） ---------- */
+/* ---------- 在 Google Maps 開啟（官方 Maps URLs API，免金鑰；手機會開 App、桌機開網頁版） ---------- */
+const gmapsUrl = (lat: number, lng: number): string => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+function GmapLink(props: { lat: number; lng: number; className?: string }) {
+  return (
+    <a className={props.className ?? "lc-btn small"} href={gmapsUrl(props.lat, props.lng)} target="_blank" rel="noreferrer">
+      在 Google Maps 開啟
+    </a>
+  );
+}
+
+/* ---------- Google Places（瀏覽器直呼）：SearchBox 與設定頁使用；金鑰只存 localStorage，不經過伺服器 ---------- */
 const normCity = (s: string): string => s.replace(/台/g, "臺");
 function parseSecondary(text: string | undefined): { city: string | null; district: string | null } {
   if (!text) return { city: null, district: null };
@@ -77,7 +92,7 @@ function parseSecondary(text: string | undefined): { city: string | null; distri
 interface GoogleAutocompleteResponse {
   suggestions?: { placePrediction?: { placeId?: string; text?: { text?: string }; structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } } } }[];
 }
-async function googleAutocomplete(apiKey: string, q: string, sessionToken: string): Promise<GeoSuggestion[]> {
+export async function googleAutocomplete(apiKey: string, q: string, sessionToken: string): Promise<GeoSuggestion[]> {
   const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
     method: "POST",
     headers: {
@@ -116,7 +131,7 @@ interface GoogleDetailsResponse {
   location?: { latitude?: number; longitude?: number };
   addressComponents?: { longText?: string; types?: string[] }[];
 }
-async function googleDetails(apiKey: string, placeId: string, sessionToken: string): Promise<SelectionInput> {
+export async function googleDetails(apiKey: string, placeId: string, sessionToken: string): Promise<SelectionInput> {
   const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW&sessionToken=${encodeURIComponent(sessionToken)}`, {
     headers: { "x-goog-api-key": apiKey, "x-goog-field-mask": "displayName,formattedAddress,location,addressComponents" },
     signal: AbortSignal.timeout(9000),
@@ -138,15 +153,20 @@ async function googleDetails(apiKey: string, placeId: string, sessionToken: stri
   };
 }
 
-const GOOGLE_KEY_LS = "lc.gkey";
-const googleKeySaved = (): string => { try { return localStorage.getItem(GOOGLE_KEY_LS) ?? ""; } catch { return ""; } };
+export const GOOGLE_KEY_LS = "lc.gkey";
+export const googleKeySaved = (): string => { try { return localStorage.getItem(GOOGLE_KEY_LS) ?? ""; } catch { return ""; } };
+
+/** Places Autocomplete 的 session token：同一輪搜尋共用一個，選定地點（呼叫 Details）後換新，讓整輪只收一次詳情費 */
+function newSessionToken(): string {
+  try { return crypto.randomUUID(); } catch { return `s-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+}
 
 /* ---------- 路由（URL hash） ---------- */
 type View =
   | { name: "home" }
-  | { name: "settings" }
   | { name: "card"; sel: SelectionInput }
-  | { name: "compare"; entries: CompareEntry[] | null };
+  | { name: "compare"; entries: CompareEntry[] | null }
+  | { name: "settings" };
 
 function parseHash(): View {
   const h = location.hash.replace(/^#/, "");
@@ -240,6 +260,8 @@ export function App() {
           toast={toast}
           onHome={() => { location.hash = "#/"; }}
         />
+      ) : view.name === "settings" ? (
+        <SettingsView onHome={() => { location.hash = "#/"; }} />
       ) : view.name === "compare" ? (
         <CompareView
           entries={cmp}
@@ -247,15 +269,12 @@ export function App() {
           onHome={() => { location.hash = "#/"; }}
           onOpenPlace={(e) => { location.hash = placeHash(e.label ?? e.name, e.lat, e.lng, e.approx ? "road" : "exact"); }}
         />
-      ) : view.name === "settings" ? (
-        <SettingsView onBack={() => { location.hash = "#/"; }} />
       ) : (
         <HomeView
           error={homeError}
           cmp={cmp}
           onToggleCompare={toggleCompare}
           onCompare={goCompare}
-          onOpenSettings={() => { location.hash = "#/settings"; }}
           onOpenPlace={(e) => { location.hash = placeHash(e.label ?? e.name, e.lat, e.lng, e.approx ? "road" : "exact"); }}
           onSubmit={(body) => { setHomeError(null); createMut.mutate(body); }}
         />
@@ -273,7 +292,7 @@ export function App() {
 
 function LoadingView() {
   const [phase, setPhase] = useState(0);
-  const phases = ["正在找這個地點…", "查詢周邊生活機能與噪音來源…", "對照實價登錄租金行情…", "整理健檢結果…"];
+  const phases = ["正在找這個地點…", "查詢周邊生活機能與噪音來源…", "對照買賣實價登錄、學區與災害潛勢…", "整理決策報告…"];
   useEffect(() => {
     const timers = [3000, 8000, 16000].map((ms, i) => setTimeout(() => setPhase(i + 1), ms));
     return () => timers.forEach(clearTimeout);
@@ -281,17 +300,23 @@ function LoadingView() {
   return (
     <section className="py-16 text-center">
       <div className="lc-spinner" aria-hidden="true" />
-      <h2 className="text-xl font-bold">正在健檢這個地點</h2>
+      <h2 className="text-xl font-semibold">正在產生這個地點的決策報告</h2>
       <p role="status" aria-live="polite" className="mt-2">{phases[phase]}</p>
       <p className="lc-hint mt-2">通常需要 10 到 30 秒，週邊資料來自公開地圖服務。</p>
     </section>
   );
 }
 
-/* ---------- 搜尋框（建議清單；Google 瀏覽器直呼／Nominatim 伺服器代理） ---------- */
-type SuggestResult = { suggestions: GeoSuggestion[]; engine: "google" | "nominatim"; googleError: string | null };
+/* ---------- 搜尋框（建議清單；有 Google 金鑰走 Places 直呼，無金鑰走 Nominatim 伺服器代理） ---------- */
+type SuggestResult = { suggestions: GeoSuggestion[]; engine: "google" | "nominatim"; googleError: string | null; googleEmpty: boolean };
 
-function SearchBox(props: { onSubmit: (body: CreateReq) => void; onOpenSettings: () => void; autoFocus?: boolean }) {
+/** 建議清單每筆的「在 Google Maps 開啟」連結：Google 建議還沒解析座標，改用名稱＋place_id 查 */
+const gmapSuggestUrl = (s: GeoSuggestion): string =>
+  s.placeId
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.displayName)}&query_place_id=${encodeURIComponent(s.placeId)}`
+    : gmapsUrl(s.lat, s.lng);
+
+function SearchBox(props: { onSubmit: (body: CreateReq) => void; autoFocus?: boolean }) {
   const [text, setText] = useState("");
   const [debounced, setDebounced] = useState("");
   const [open, setOpen] = useState(false);
@@ -299,9 +324,13 @@ function SearchBox(props: { onSubmit: (body: CreateReq) => void; onOpenSettings:
   const [error, setError] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
   const [gkey] = useState<string>(() => googleKeySaved());
-  const tokenRef = useRef<string>(crypto.randomUUID());
+  const sessionRef = useRef<string>("");
+  const sessionToken = (): string => {
+    if (!sessionRef.current) sessionRef.current = newSessionToken();
+    return sessionRef.current;
+  };
 
-  // 停止輸入後才查：Google 模式 0.4 秒、Nominatim 模式 0.8 秒（企劃書 4／6.3）
+  // 停止輸入後才查：Google 0.4 秒、Nominatim 0.8 秒（節流，企劃書 6.3）
   useEffect(() => {
     const t = setTimeout(() => setDebounced(text), gkey ? 400 : 800);
     return () => clearTimeout(t);
@@ -309,43 +338,49 @@ function SearchBox(props: { onSubmit: (body: CreateReq) => void; onOpenSettings:
 
   const ready = open && debounced.trim().length >= 2;
   const suggest = useQuery({
-    queryKey: ["suggest", debounced, gkey ? "g" : "n"],
+    queryKey: ["suggest", debounced, gkey ? "google" : "nominatim"],
     queryFn: async (): Promise<SuggestResult> => {
       if (gkey) {
         try {
-          const hits = await googleAutocomplete(gkey, debounced.trim(), tokenRef.current);
-          if (hits.length) return { suggestions: hits, engine: "google", googleError: null };
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : "Google 搜尋失敗";
+          const hits = await googleAutocomplete(gkey, debounced, sessionToken());
+          if (hits.length) return { suggestions: hits, engine: "google", googleError: null, googleEmpty: false };
+          // Google 沒有結果：退回 Nominatim，但畫面要明示，不默默切換
           const res = await api.searchPlaces({ q: debounced });
-          return { suggestions: (res.suggestions ?? []) as GeoSuggestion[], engine: "nominatim", googleError: msg };
+          return { suggestions: (res.suggestions ?? []) as GeoSuggestion[], engine: "nominatim", googleError: null, googleEmpty: true };
+        } catch (e) {
+          // Google 失敗 → 退回 Nominatim，並把原因帶回畫面明示
+          const res = await api.searchPlaces({ q: debounced });
+          return {
+            suggestions: (res.suggestions ?? []) as GeoSuggestion[],
+            engine: "nominatim",
+            googleError: e instanceof Error ? e.message : "Google 搜尋失敗",
+            googleEmpty: false,
+          };
         }
-        const res = await api.searchPlaces({ q: debounced });
-        return { suggestions: (res.suggestions ?? []) as GeoSuggestion[], engine: "nominatim", googleError: null };
       }
       const res = await api.searchPlaces({ q: debounced });
-      return { suggestions: (res.suggestions ?? []) as GeoSuggestion[], engine: "nominatim", googleError: null };
+      return { suggestions: (res.suggestions ?? []) as GeoSuggestion[], engine: "nominatim", googleError: null, googleEmpty: false };
     },
     enabled: ready,
     staleTime: 60_000,
   });
   const suggestions = suggest.data?.suggestions ?? [];
-  const engine = suggest.data?.engine ?? (gkey ? "google" : "nominatim");
-  const googleError = suggest.data?.googleError ?? null;
   const showList = ready;
   const noHits = showList && !suggest.isFetching && suggest.data != null && suggestions.length === 0;
 
   const choose = async (s: GeoSuggestion) => {
+    if (resolving) return;
     setOpen(false);
     setError(null);
     if (s.placeId) {
+      // Google 建議：先用 Place Details（同一個 session token）換精確座標再產卡，之後換新 token 開下一輪
       setResolving(true);
       try {
-        const sel = await googleDetails(gkey, s.placeId, tokenRef.current);
-        tokenRef.current = crypto.randomUUID(); // 一次搜尋工作階段結束，換新 token
+        const sel = await googleDetails(gkey, s.placeId, sessionToken());
+        sessionRef.current = "";
         props.onSubmit({ selection: sel });
       } catch (e) {
-        setError(e instanceof Error ? e.message : "解析這個地點失敗，請再試一次");
+        setError(e instanceof Error ? e.message : "取得這個地點的位置失敗，請再試一次");
       } finally {
         setResolving(false);
       }
@@ -355,7 +390,7 @@ function SearchBox(props: { onSubmit: (body: CreateReq) => void; onOpenSettings:
       selection: {
         name: s.label, displayName: s.displayName, lat: s.lat, lng: s.lng,
         city: s.city, district: s.district, road: s.road, approx: s.approx,
-        precision: s.approx ? "road" : "exact",
+        precision: s.approx ? "road" : "exact", village: s.village ?? null,
       },
     });
   };
@@ -399,13 +434,17 @@ function SearchBox(props: { onSubmit: (body: CreateReq) => void; onOpenSettings:
             {showList ? (
               <ul className="lc-suggest" role="listbox" id="place-suggest" aria-label="地點建議">
                 {suggestions.map((s, i) => (
-                  <li key={`${s.placeId ?? `${s.lat},${s.lng}`},${i}`}>
+                  <li key={`${s.lat},${s.lng},${i}`}>
                     <button type="button" id={`place-opt-${i}`} className={`lc-suggest-item${i === active ? " active" : ""}`} role="option" aria-selected={i === active}
                       onMouseDown={(e) => { e.preventDefault(); void choose(s); }}>
                       <span className="nm">{s.label}</span>
-                      <span className="tp">{s.typeLabel}{s.approx ? "・約略" : ""}</span>
+                      <span className="tp">{s.layer === "local" ? "本地社區索引・" : ""}{s.typeLabel}{s.approx ? "・約略" : ""}</span>
                       <span className="ad">{s.displayName}</span>
                     </button>
+                    <a className="lc-gmap-suggest" href={gmapSuggestUrl(s)} target="_blank" rel="noreferrer"
+                      aria-label={`在 Google Maps 開啟 ${s.label}`}>
+                      在 Google Maps 開啟 ↗
+                    </a>
                   </li>
                 ))}
                 {suggest.isFetching ? <li className="px-3 py-2.5 text-[0.9rem] text-[var(--dim)]">搜尋中…</li> : null}
@@ -420,89 +459,155 @@ function SearchBox(props: { onSubmit: (body: CreateReq) => void; onOpenSettings:
               </ul>
             ) : null}
           </div>
-          <button className="lc-btn primary" type="submit" disabled={resolving}>{resolving ? "定位中…" : "開始健檢"}</button>
+          <button className="lc-btn primary" type="submit">開始健檢</button>
         </div>
         {error ? <div className="lc-error mt-2" role="alert">{error}</div> : null}
+        {resolving ? <p className="lc-hint mt-2" role="status">正在取得這個地點的精確位置…</p> : null}
       </form>
 
-      <p className="mt-3 text-[0.88rem] text-[var(--dim)]" role="status">
-        {gkey ? (
-          googleError
-            ? <>搜尋來源：<b className="text-[var(--text)]">OpenStreetMap</b>（Google 金鑰目前無法使用：{googleError}）</>
-            : engine === "google"
-              ? <>搜尋來源：<b className="text-[var(--text)]">Google 地點</b></>
-              : <>搜尋來源：<b className="text-[var(--text)]">OpenStreetMap</b>（這一筆 Google 沒有結果，改用 OpenStreetMap 補找）</>
-        ) : (
-          <>搜尋來源：<b className="text-[var(--text)]">OpenStreetMap</b>（較少社區名稱）</>
-        )}
-        {"　"}
-        <button type="button" className="font-semibold text-[var(--accent-text)] underline" onClick={props.onOpenSettings}>
-          {gkey ? "Google 金鑰設定" : "設定 Google 金鑰"}
-        </button>
+      <p className="lc-source" role="status">
+        <span className={`lc-dot ${gkey ? "" : "mid"}`} aria-hidden="true" />
+        {gkey ? "Google Maps 搜尋中" : "目前用 OpenStreetMap，社區名稱可能查不到"}
+        {gkey ? <a href="#/settings">搜尋設定</a> : null}
       </p>
+      {!gkey ? (
+        <div className="lc-keynotice">
+          <div>
+            <b>設定 Google 金鑰，社區名稱才找得到</b>
+            <p>OpenStreetMap 查不到多數社區與建案名稱。貼上自己的 Google 金鑰後，搜尋改走 Google Maps；金鑰只存在這台裝置。</p>
+          </div>
+          <a className="lc-btn small primary" href="#/settings">去設定金鑰</a>
+        </div>
+      ) : null}
+      {suggest.data?.googleError ? (
+        <p className="lc-warnbox" role="status">{suggest.data.googleError}，已改用 OpenStreetMap 搜尋；要修正金鑰請到<a className="font-semibold underline" href="#/settings">搜尋設定</a>。</p>
+      ) : suggest.data?.googleEmpty ? (
+        <p className="lc-warnbox" role="status">Google 沒有找到相符的地點，下面改列 OpenStreetMap 的結果，社區名稱可能查不到；可以改打「社區名＋路名」。</p>
+      ) : null}
     </div>
   );
 }
 
-/* ---------- 設定頁（單一欄位：Google 金鑰，只存瀏覽器） ---------- */
-function SettingsView(props: { onBack: () => void }) {
-  const [draft, setDraft] = useState<string>(() => googleKeySaved());
+/* ---------- 設定頁（Google API 金鑰：貼上、測試、清除；只存這台裝置的瀏覽器） ---------- */
+function SettingsView(props: { onHome: () => void }) {
+  const [saved, setSaved] = useState<string>(() => googleKeySaved());
+  const [input, setInput] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
-  const hasKey = googleKeySaved() !== "";
 
-  const testAndSave = async () => {
-    const k = draft.trim();
-    if (!k) { setErr("先貼上金鑰，或按「清除」回到 OpenStreetMap 搜尋"); return; }
-    setTesting(true);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const key = input.trim();
+    if (!key) { setErr("先貼上 API 金鑰"); return; }
     setErr(null);
     setMsg(null);
+    setTesting(true);
     try {
-      await googleAutocomplete(k, "逢甲夜市", crypto.randomUUID());
-      try { localStorage.setItem(GOOGLE_KEY_LS, k); } catch { /* 忽略 */ }
-      setMsg("測試成功，金鑰已儲存。之後搜尋會改用 Google 地點。");
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "測試失敗，金鑰沒有儲存");
+      // 先用一次自動完成測試金鑰能不能用，通過才儲存
+      await googleAutocomplete(key, "台中", newSessionToken());
+      try { localStorage.setItem(GOOGLE_KEY_LS, key); } catch { /* 隱私模式等情況，忽略 */ }
+      setSaved(key);
+      setInput("");
+      setMsg("金鑰測試通過，已儲存在這台裝置，搜尋改用 Google Maps。");
+    } catch (e2) {
+      setErr(e2 instanceof Error ? e2.message : "金鑰測試失敗，請確認後再試");
     } finally {
       setTesting(false);
     }
   };
+
   const clear = () => {
-    store.remove(GOOGLE_KEY_LS);
-    setDraft("");
+    try { localStorage.removeItem(GOOGLE_KEY_LS); } catch { /* 忽略 */ }
+    setSaved("");
+    setInput("");
     setErr(null);
     setMsg("已清除金鑰，搜尋改回 OpenStreetMap。");
   };
 
-  return (
-    <section className="pt-10">
-      <h1 className="text-[1.6rem] font-bold text-[var(--navy)]">設定 Google 金鑰</h1>
-      <p className="mt-2 max-w-[38em] text-[var(--dim)]">
-        貼上你自己的 Google Maps Platform 金鑰，搜尋會改用 Google 地點（打簡稱、少打幾個字也能找到社區與地標）。
-        沒有金鑰時用 OpenStreetMap 搜尋，社區名稱較常查不到。
-      </p>
-      <div className="mt-6 max-w-[720px]">
-        <label className="grid gap-1.5">
-          <span className="text-sm font-semibold">Google Maps Platform 金鑰</span>
-          <input {...FIELDS.searchPlaces.googleKey} className="lc-input" type="text" autoComplete="off" spellCheck={false}
-            placeholder="貼上 API 金鑰（AIza 開頭）" value={draft} onChange={(e) => { setDraft(e.target.value); setMsg(null); setErr(null); }}
-            aria-label="Google Maps Platform 金鑰" />
-        </label>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button className="lc-btn small primary" type="button" disabled={testing} onClick={() => void testAndSave()}>{testing ? "測試中…" : "測試並儲存"}</button>
-          {hasKey ? <button className="lc-btn small" type="button" onClick={clear}>清除</button> : null}
-          <button className="lc-btn small" type="button" onClick={props.onBack}>回搜尋</button>
-        </div>
-        {msg ? <p className="lc-hint mt-3" role="status">{msg}</p> : null}
+  const keyPanel = (
+      <div className="lc-panel mt-6">
+        <h2 className="lc-section-title">{saved ? "Google API 金鑰" : "步驟 5：貼上金鑰，測試並儲存"}</h2>
+        <p className="lc-section-sub">
+          {saved
+            ? <>目前狀態：<b className="text-[var(--text)]">已儲存金鑰（…{saved.slice(-4)}）</b>，搜尋使用 Google Maps。</>
+            : <>目前狀態：<b className="text-[var(--text)]">尚未貼金鑰</b>，搜尋使用 OpenStreetMap。</>}
+        </p>
+        <form onSubmit={save} className="grid gap-2.5 sm:grid-cols-[1fr_auto]">
+          <label className="sr-only" htmlFor="gkey-input">Google Maps API 金鑰</label>
+          <input
+            className="lc-input"
+            id="gkey-input"
+            type="text"
+            autoComplete="off"
+            maxLength={200}
+            placeholder="貼上 API 金鑰（AIza 開頭）"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+          />
+          <button className="lc-btn primary" type="submit" disabled={testing}>{testing ? "測試中…" : "測試並儲存"}</button>
+        </form>
+        {saved ? (
+          <p className="mt-3">
+            <button type="button" className="lc-btn small" onClick={clear}>清除金鑰（改回 OpenStreetMap 搜尋）</button>
+          </p>
+        ) : null}
+        {msg ? <p className="lc-quiet-ok mt-3" role="status">{msg}</p> : null}
         {err ? <div className="lc-error mt-3" role="alert">{err}</div> : null}
-        <p className="lc-note max-w-[42em]">
-          金鑰只存在這台裝置的瀏覽器（localStorage），由瀏覽器直接向 Google 查詢，不送到本服務的伺服器、不寫入網址、不放進分享連結。
-          金鑰由你自行申請與負責，用量與費用由金鑰擁有者承擔；建議在 Google 後台把金鑰限制為「HTTP 參照網址」只允許本站網域，
-          並限制只能呼叫 Places API，以免金鑰外洩被盜用。申請方式見 <a href="https://cloud.google.com/docs/authentication/api-keys?hl=zh-TW" target="_blank" rel="noreferrer">Google Cloud 官方說明</a>，
-          並在專案裡啟用「Places API (New)」。
+        <p className="lc-note">
+          金鑰只存在這台裝置的瀏覽器（localStorage），不會送到本服務的伺服器，也不會出現在網址或分享連結裡；換裝置或清除瀏覽器資料後要重新貼上。
         </p>
       </div>
+  );
+
+  const guidePanel = (
+    <div className="lc-panel mt-6">
+      <h2 className="lc-section-title">金鑰怎麼申請</h2>
+      <p className="lc-section-sub">
+        Google Maps 在每月免費額度內不收費：自動完成每月 10,000 次、地點詳情（Essentials）每月 10,000 次，超過才計費。
+        個人查詢量在額度內是 $0，但要先開 Google Cloud 計費帳戶並綁信用卡。
+      </p>
+      <ol className="lc-steps">
+        <li>
+          <b>開一個 Google Cloud 專案</b>
+          <span>到 <a href="https://console.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Console</a> 登入，建立新專案（名稱隨意）。</span>
+        </li>
+        <li>
+          <b>啟用 Places API (New)</b>
+          <span>在 Console 搜尋「Places API (New)」，按「啟用」。注意是帶 (New) 的那個。</span>
+        </li>
+        <li>
+          <b>開計費帳戶並綁信用卡</b>
+          <span>Google 要求啟用計費才能用 API。個人用量在每月免費額度內 $0；建議順手到「帳單 → 預算與快訊」設一個小額預算提醒，超過會寄信通知。</span>
+        </li>
+        <li>
+          <b>建立 API 金鑰並加上限制</b>
+          <span>「API 和服務 → 憑證 → 建立憑證 → API 金鑰」。建立後按「限制金鑰」，API 限制選「限制金鑰」，只勾 Places API (New)，避免被盜用。</span>
+        </li>
+        <li>
+          <b>貼到設定頁測試並儲存</b>
+          <span>把金鑰貼進{saved ? "上方" : "下方"}欄位，按「測試並儲存」。測試通過才會儲存，搜尋就改走 Google Maps。</span>
+        </li>
+      </ol>
+      <p className="lc-note">
+        官方說明：<a className="font-semibold text-[var(--accent-text)] underline" href="https://cloud.google.com/docs/authentication/api-keys?hl=zh-TW" target="_blank" rel="noreferrer">API 金鑰使用方式</a>
+      </p>
+    </div>
+  );
+
+  return (
+    <section className="pt-10 max-w-[720px]">
+      <h1 className="text-[26px] font-semibold leading-tight text-[var(--navy)]">搜尋設定</h1>
+      <p className="mt-3 text-[var(--dim)]">
+        OpenStreetMap 搜尋查不到社區名稱（例如「水漣」「順天大順」）。貼上你自己的 Google Maps API 金鑰，
+        搜尋就改用 Google Places，社區、建案名稱都查得到。
+      </p>
+
+      {saved ? <>{keyPanel}{guidePanel}</> : <>{guidePanel}{keyPanel}</>}
+
+      <p className="mt-6">
+        <button type="button" className="lc-btn small" onClick={props.onHome}>← 回首頁搜尋</button>
+      </p>
     </section>
   );
 }
@@ -513,33 +618,35 @@ function HomeView(props: {
   cmp: CompareEntry[];
   onToggleCompare: (e: CompareEntry) => void;
   onCompare: () => void;
-  onOpenSettings: () => void;
   onOpenPlace: (e: CompareEntry) => void;
   onSubmit: (body: CreateReq) => void;
 }) {
   return (
     <>
       <section className="pt-10 sm:pt-16">
-        <h1 className="max-w-[720px] text-[30px] font-bold leading-[1.2] text-[var(--navy)] sm:text-[44px]">
-          看房前，先看這個地點周圍有什麼
+        <h1 className="max-w-[720px] text-[30px] font-semibold leading-[1.2] text-[var(--navy)] sm:text-[44px]">
+          買房前，先看這個地點的價格、學區和風險
         </h1>
         <div className="mt-8 max-w-[720px]">
-          <SearchBox onSubmit={props.onSubmit} onOpenSettings={props.onOpenSettings} autoFocus />
+          <SearchBox onSubmit={props.onSubmit} autoFocus />
         </div>
         {props.error ? <div className="lc-error mt-4 max-w-[720px]" role="alert">{props.error}</div> : null}
       </section>
 
       {props.cmp.length ? (
         <section className="mt-14 max-w-[720px]">
-          <h2 className="text-[1.15rem] font-bold text-[var(--navy)]">比較清單（{props.cmp.length}/4）</h2>
+          <h2 className="text-[1.15rem] font-semibold text-[var(--navy)]">比較清單（{props.cmp.length}/4）</h2>
           <ul className="mt-3 grid list-none gap-2 p-0">
             {props.cmp.map((e) => (
               <li key={cmpKey(e)} className="lc-recent-item lc-lift" style={{ gridTemplateColumns: "1fr auto" }}>
                 <div className="min-w-0">
-                  <button type="button" className="block w-full truncate text-left font-bold" onClick={() => props.onOpenPlace(e)}>{e.label ?? e.name}</button>
+                  <button type="button" className="block w-full truncate text-left font-semibold" onClick={() => props.onOpenPlace(e)}>{e.label ?? e.name}</button>
                   <small className="block text-[var(--dim)]">{e.approx ? "約略位置" : "精確位置"}</small>
                 </div>
-                <button type="button" className="lc-btn small" onClick={() => props.onToggleCompare(e)}>移除</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <GmapLink lat={e.lat} lng={e.lng} className="lc-btn small" />
+                  <button type="button" className="lc-btn small" onClick={() => props.onToggleCompare(e)}>移除</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -552,7 +659,7 @@ function HomeView(props: {
       ) : null}
 
       <p className="mt-16 pb-4 text-[0.82rem] leading-relaxed text-[var(--dim)]">
-        資料來源：週邊資料為 OpenStreetMap；地點搜尋為 OpenStreetMap／Nominatim，設定自己的金鑰後可改用 Google 地點；租金行情為內政部實價登錄租賃資料 115S3（已排除社會住宅）。資料僅供參考，不構成法律、投資或估價意見。
+        資料來源：買賣成交價為內政部實價登錄 Open Data（資料集 18703）；土壤液化為經濟部地調中心介接服務；學區為臺中市教育局公告（資料取得狀況見報告頁）；週邊與搜尋為 OpenStreetMap、內政部預售屋備查建案；租金行情為內政部實價登錄租賃資料。報告資料全部免費；搜尋建議改用 Google 時需自備金鑰（個人用量在每月免費額度內 $0）。資料僅供參考，不構成法律、投資或估價意見，也不提供買賣建議。
       </p>
     </>
   );
@@ -581,11 +688,18 @@ function CardView(props: {
     onError: (e) => props.toast(e instanceof Error ? e.message : "重新分析失敗"),
   });
 
+  const [priceResult, setPriceResult] = useState<PriceCheckResult | null>(null);
+  const diagMut = useMutation({
+    mutationFn: async () => (await api.diagnose({ id: card?.id ?? "" })) as { card: LocationCard },
+    onSuccess: (res) => queryClient.setQueryData(qkey, { card: res.card }),
+    onError: (e) => props.toast(e instanceof Error ? e.message : "產生決策報告失敗"),
+  });
+
   if (query.isPending) return <LoadingView />;
   if (query.isError || !card) {
     return (
       <section className="pt-10">
-        <h1 className="text-2xl font-bold">找不到這個地點</h1>
+        <h1 className="text-2xl font-semibold">找不到這個地點</h1>
         <p className="mt-3 text-[var(--dim)]">{query.error instanceof Error ? query.error.message : "發生錯誤，請再試一次"}</p>
         <p className="mt-4"><button className="lc-btn primary" type="button" onClick={props.onHome}>回首頁查一個地點</button></p>
       </section>
@@ -597,21 +711,19 @@ function CardView(props: {
   const entry: CompareEntry = { name: p.name, lat: p.lat, lng: p.lng, approx: p.approx };
   const inCmp = props.cmp.some((e) => cmpKey(e) === cmpKey(entry));
   const incomplete = placesIncomplete(card);
+  const v3 = card.v3;
 
-  // 舊卡片可能沒有租金面向，補上後再依固定順序呈現
-  const facets = [...card.facets];
-  if (!facets.some((f) => f.key === "rent")) {
-    const rentFacet: Facet = { key: "rent", label: "租金行情", pct: null, nearest: null, count: null, detail: card.rentRef ? "本區租金行情見下方" : "未說明：樣本不足" };
-    const fi = facets.findIndex((f) => f.key === "flood");
-    if (fi >= 0) facets.splice(fi, 0, rentFacet); else facets.push(rentFacet);
-  }
+  // 生活診斷：沿用 v2 面向（學校改由學區診斷取代、淹水由災害風險取代、租金行情放在價格診斷底下）
+  const LIFE_KEYS: Facet["key"][] = ["amenity", "quiet", "medical", "parking", "disamenity"];
+  const lifeFacets = LIFE_KEYS.map((k) => card.facets.find((f) => f.key === k)).filter((f): f is Facet => f != null);
 
   return (
     <div className="pt-6">
       <header>
+        <p className="lc-hint">買房決策報告</p>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="break-words text-[clamp(1.6rem,5vw,2.3rem)] font-bold leading-tight text-[var(--navy)]">{p.name}</h1>
-          {prec ? <span className="lc-badge approx">{prec}</span> : null}
+          <h1 className="break-words text-[clamp(1.6rem,5vw,2.3rem)] font-semibold leading-tight text-[var(--navy)]">{p.name}</h1>
+          {prec ? <span className="lc-badge approx">{prec}</span> : <span className="lc-badge fair">精確位置</span>}
         </div>
         <p className="mt-2 text-[var(--dim)]">{p.displayName ?? placeSub(card)}</p>
         {card.notes.map((n, i) => <p key={i} className="lc-hint mt-1">{n}</p>)}
@@ -619,6 +731,7 @@ function CardView(props: {
           <button className="lc-btn small primary" type="button" onClick={() => props.onToggleCompare(entry)}>
             {inCmp ? "已加入比較（按此移除）" : "加入比較"}
           </button>
+          <GmapLink lat={p.lat} lng={p.lng} />
         </div>
       </header>
 
@@ -627,11 +740,30 @@ function CardView(props: {
       {card.places?.lowCoverage ? <div className="lc-warnbox">這一帶在 OpenStreetMap 上的店家資料偏少，數字可能低估，請以實際走訪為準。</div> : null}
       {card.places?.truncated ? <div className="lc-warnbox">這一帶的週邊資料量過大，可能不完整。</div> : null}
 
-      <main>
-        {facets.map((f) => f.key === "rent"
-          ? <RentSection key={f.key} card={card} />
-          : <FacetSection key={f.key} card={card} facet={f} />)}
-      </main>
+      {v3 ? (
+        <>
+          <HeadlineBox v3={v3} priceResult={priceResult} />
+          <main>
+            <PriceSection card={card} v3={v3} priceResult={priceResult} onResult={setPriceResult} rentSlot={<RentSection card={card} embedded />} />
+            <SchoolSection v3={v3} nearby={<FacetDetail card={card} facetKey="school" />} />
+            <HazardSection v3={v3} />
+            <TransitSection v3={v3} />
+            <section aria-label="生活診斷">
+              <div className="pt-8"><h2 className="text-[1.5rem] font-semibold text-[var(--navy)]">生活診斷</h2><p className="lc-hint">機能、安寧、醫療、停車、嫌惡設施，沿用 v2 規則與加權；各項獨立呈現、不加總。</p></div>
+              {lifeFacets.map((f) => <FacetSection key={f.key} card={card} facet={f} />)}
+            </section>
+          </main>
+        </>
+      ) : (
+        <section className="lc-facet">
+          <h2 className="lc-facet-name">決策報告</h2>
+          <p className="lc-facet-detail">這張卡片是舊版產生的，還沒有價格、學區與災害診斷。</p>
+          <button className="lc-btn small primary mt-3" type="button" disabled={diagMut.isPending} onClick={() => diagMut.mutate()}>
+            {diagMut.isPending ? "產生中，約需數秒…" : "產生決策報告"}
+          </button>
+          <main className="mt-4">{lifeFacets.map((f) => <FacetSection key={f.key} card={card} facet={f} />)}</main>
+        </section>
+      )}
 
       {incomplete ? (
         <div className="mt-2">
@@ -642,14 +774,10 @@ function CardView(props: {
         </div>
       ) : null}
 
-      <footer className="mb-2 mt-8 text-[0.82rem] leading-relaxed text-[var(--dim)]">
-        <p>資料僅供參考，不構成法律、投資或估價意見。</p>
-        <p className="mt-1">
-          資料來源：週邊與地點資料來自 OpenStreetMap（依 ODbL 標示出處），店家資訊可能不完整，數量是下限，距離為直線距離；
-          租金行情來自內政部實價登錄租賃資料（只含登記案件，已排除社會住宅），版本 {card.rentRef?.dataVersion ?? "115S3"}，本版只有租金行情，不含買賣成交價。
-          嫌惡設施與停車的距離門檻是本服務的參考值，非法規標準。卡片建立：{new Date(card.createdAt).toLocaleDateString("zh-TW")}。
-        </p>
-        <p className="mt-3"><button type="button" className="font-semibold text-[var(--navy)]" onClick={props.onHome}>← 再查一個地點</button></p>
+      <footer className="mb-2 mt-8">
+        {v3 ? <ReportSources card={card} v3={v3} /> : null}
+        <p className="mt-3 text-[0.82rem] text-[var(--dim)]">卡片建立：{new Date(card.createdAt).toLocaleDateString("zh-TW")}。</p>
+        <p className="mt-3"><button type="button" className="lc-link-btn navy" onClick={props.onHome}>← 再查一個地點</button></p>
       </footer>
     </div>
   );
@@ -683,7 +811,7 @@ function RefineBox(props: { card: LocationCard; toast: (m: string) => void; onUp
   if (props.card.place.approx) {
     return (
       <section className="mt-5 rounded-[12px] p-4" style={{ background: "var(--warn-soft)" }}>
-        <h2 className="text-[1.02rem] font-bold">這是約略位置，先看結果，要更準可以補地址</h2>
+        <h2 className="text-[1.02rem] font-semibold">這是約略位置，先看結果，要更準可以補地址</h2>
         <p className="mt-1 text-[0.92rem]">上面的數字是用附近路段的位置算的。知道正確地址的話，補上這一項就好，其他都不用重填。</p>
         {form}
       </section>
@@ -734,7 +862,7 @@ function FacetSection({ card, facet }: { card: LocationCard; facet: Facet }) {
           <p className="lc-facet-detail" style={{ marginTop: 0 }}>{facet.detail}</p>
           {facet.subs?.length ? <div className="mt-2">{facet.subs.map((s) => <SubRow key={s.label} sub={s} />)}</div> : null}
           <button type="button" className="lc-facet-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            {open ? "收合明細 ▲" : "看明細 ▼"}
+            {open ? "收合明細" : "看明細"}<Chevron open={open} />
           </button>
           {open ? <div className="lc-facet-body"><FacetDetail card={card} facetKey={facet.key} /></div> : null}
         </div>
@@ -792,8 +920,15 @@ function BucketGroups({ card, groups, emptyText, showAll }: {
 }
 
 /** 每個面向點開後的完整內容（報告頁與比較頁共用） */
-function FacetDetail({ card, facetKey }: { card: LocationCard; facetKey: Facet["key"] }) {
+type DetailKey = Facet["key"] | "price" | "schoolzone" | "hazard" | "transit";
+
+function FacetDetail({ card, facetKey }: { card: LocationCard; facetKey: DetailKey }) {
   const p = card.places;
+  const v3 = card.v3;
+  if (facetKey === "price" || facetKey === "schoolzone" || facetKey === "hazard" || facetKey === "transit") {
+    if (!v3) return <p className="lc-facet-detail">未說明：這張卡片是舊版，請開啟報告頁產生決策報告。</p>;
+    return facetKey === "price" ? <PriceSummaryTable v3={v3} /> : facetKey === "schoolzone" ? <SchoolSummary v3={v3} /> : facetKey === "hazard" ? <HazardSummary v3={v3} /> : <TransitSummary v3={v3} />;
+  }
   if (facetKey === "flood") {
     return <p className="lc-facet-detail">未說明：目前沒有接入公開的淹水資料，本項不代表沒有淹水風險。</p>;
   }
@@ -834,7 +969,7 @@ function FacetDetail({ card, facetKey }: { card: LocationCard; facetKey: Facet["
               { cat: "school_senior", label: "高中職" }, { cat: "kindergarten", label: "幼兒園" },
               { cat: "university", label: "大專院校" }, { cat: "school", label: "其他學校" },
             ]} />
-          <p className="lc-note">這是距離，不是學區範圍；就讀學校請以教育局公告為準。</p>
+          <p className="lc-note">這是距離，不是學區範圍；就讀學校請以教育局公告為準，真學區見報告的「學區診斷」。</p>
         </>
       );
     case "medical":
@@ -880,7 +1015,7 @@ function RentKindsDetail({ card }: { card: LocationCard }) {
   );
 }
 
-function RentSection({ card }: { card: LocationCard }) {
+function RentSection({ card, embedded }: { card: LocationCard; embedded?: boolean }) {
   const ref = card.rentRef;
   const whole = ref?.kinds.find((k) => k.kind === "整層住家") ?? ref?.kinds[0];
   const [rent, setRent] = useState("");
@@ -906,16 +1041,8 @@ function RentSection({ card }: { card: LocationCard }) {
     mut.mutate();
   };
 
-  return (
-    <section className="lc-facet" aria-label="租金行情">
-      <div className="grid gap-3 md:grid-cols-[1fr_2fr] md:gap-10">
-        <div>
-          <h2 className="lc-facet-name">租金行情</h2>
-          {whole
-            ? <div className="mt-2"><span className="text-[2rem] font-bold tabular-nums leading-none">{money(whole.medianPerPing)}</span><span className="text-[var(--dim)]">／坪・月</span></div>
-            : <div className="lc-facet-pct na">未說明</div>}
-          <p className="lc-facet-meta">{whole ? `${whole.kind}每坪中位數` : "行政區或樣本不足"}</p>
-        </div>
+  const rightCol = (
+    <>
         <div className="min-w-0">
           {ref ? (
             <>
@@ -941,7 +1068,7 @@ function RentSection({ card }: { card: LocationCard }) {
             <p className="lc-facet-detail" style={{ marginTop: 0 }}>未說明：這個地點的行政區或實價登錄樣本不足，無法提供行情參考。</p>
           )}
 
-          <h3 className="mt-6 text-base font-bold text-[var(--navy)]">租金試算</h3>
+          <h3 className="mt-6 text-base font-semibold text-[var(--navy)]">租金試算</h3>
           <p className="lc-facet-detail">手邊有一間在看，填月租與坪數，對照同區同類型的實價登錄分布。</p>
           <form onSubmit={submit} className="mt-2 grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1.5">
@@ -969,6 +1096,27 @@ function RentSection({ card }: { card: LocationCard }) {
           </form>
           {market ? <RentResult market={market} rent={Number(rent)} ping={Number(ping)} /> : null}
         </div>
+    </>
+  );
+  if (embedded) {
+    return (
+      <div>
+        <p className="lc-facet-detail" style={{ marginTop: 0 }}>{whole ? `${whole.kind}每坪月租中位數 ${money(whole.medianPerPing)}（行政區範圍）。` : "行政區或樣本不足，租金行情未說明。"}</p>
+        {rightCol}
+      </div>
+    );
+  }
+  return (
+    <section className="lc-facet" aria-label="租金行情">
+      <div className="grid gap-3 md:grid-cols-[1fr_2fr] md:gap-10">
+        <div>
+          <h2 className="lc-facet-name">租金行情</h2>
+          {whole
+            ? <div className="mt-2"><span className="text-[2rem] font-semibold tabular-nums leading-none">{money(whole.medianPerPing)}</span><span className="text-[var(--dim)]">／坪・月</span></div>
+            : <div className="lc-facet-pct na">未說明</div>}
+          <p className="lc-facet-meta">{whole ? `${whole.kind}每坪中位數` : "行政區或樣本不足"}</p>
+        </div>
+        {rightCol}
       </div>
     </section>
   );
@@ -1020,8 +1168,12 @@ interface CRow {
   tag: string;
   value: (c: LocationCard) => number | null;
   text: (c: LocationCard) => string;
-  detailKey?: Facet["key"];
+  detailKey?: DetailKey;
 }
+
+const wanTxt = (n: number | null | undefined): string => (n == null ? "未說明" : `${(n / 10000).toFixed(1)} 萬`);
+const defaultStat = (c: LocationCard) => c.v3?.price.types.find((t) => t.type === c.v3?.price.defaultType && t.status === "ok") ?? null;
+const metroStop = (c: LocationCard) => c.v3?.transit.stops.find((x) => x.cat === "metro") ?? null;
 
 function buildRows(cards: (LocationCard | null)[]): CRow[] {
   const rows: CRow[] = [];
@@ -1048,7 +1200,47 @@ function buildRows(cards: (LocationCard | null)[]): CRow[] {
       detailKey: key,
     }));
   };
-  rows.push(facetRow("amenity", "生活機能"), ...subRows("amenity"));
+  /* 決策欄位（企劃書 v3 第 5 節 8）：單價中位、學區學校、液化分級、淹水、到捷運時間、機能佔比 */
+  rows.push({
+    key: "price", label: "近一年單價中位數（同路段優先、預設型態）", best: "min", tag: "最低",
+    value: (c) => defaultStat(c)?.medianPerPing ?? null,
+    text: (c) => {
+      const t = defaultStat(c);
+      return t ? `${wanTxt(t.medianPerPing)}／坪（${t.type}・${t.scope === "road" ? "同路段" : "同行政區"}・${t.n} 筆）` : c.v3 ? "樣本不足／未說明" : "未說明（舊版卡片）";
+    },
+    detailKey: "price",
+  });
+  rows.push({
+    key: "school", label: "學區學校（國小／國中）", best: null, tag: "",
+    value: () => null,
+    text: (c) => {
+      const s = c.v3?.school;
+      if (!s) return "未說明";
+      if (s.status === "ok") return `${s.primary.map((x) => x.school).join("／") || "未說明"}／${s.junior.map((x) => x.school).join("／") || "未說明"}`;
+      return s.status === "ambiguous" ? "同里不同鄰讀不同學校，須確認鄰" : "未說明（無學區資料）";
+    },
+    detailKey: "schoolzone",
+  });
+  rows.push({
+    key: "liq", label: "土壤液化潛勢", best: null, tag: "",
+    value: () => null, text: (c) => c.v3?.hazard.liquefaction.label ?? "未說明", detailKey: "hazard",
+  });
+  rows.push({
+    key: "flood-v3", label: "淹水潛勢", best: null, tag: "",
+    value: () => null, text: (c) => c.v3?.hazard.flood.label ?? "未說明", detailKey: "hazard",
+  });
+  rows.push({
+    key: "metro-walk", label: "到捷運站步行時間", best: "min", tag: "最近",
+    value: (c) => metroStop(c)?.walk?.minutes ?? null,
+    text: (c) => {
+      const m = metroStop(c);
+      if (!c.v3) return "未說明";
+      if (!m || m.straightM == null) return "1.5 公里內沒有捷運站（OSM）";
+      return m.walk ? `${m.walk.minutes} 分鐘（${m.name ?? "捷運站"}・${m.walk.method === "route" ? "路線" : "直線"} ${dist(m.walk.distanceM)}）` : "未說明";
+    },
+    detailKey: "transit",
+  });
+  rows.push(facetRow("amenity", "生活機能佔比"), ...subRows("amenity"));
   rows.push({
     key: "nearest-convenience", label: "最近超商", best: "min", tag: "最近",
     value: (c) => c.places?.summary["convenience"]?.nearest.distance ?? null,
@@ -1062,7 +1254,6 @@ function buildRows(cards: (LocationCard | null)[]): CRow[] {
     detailKey: "amenity",
   });
   rows.push(facetRow("quiet", "安寧度"), ...subRows("quiet"));
-  rows.push(facetRow("school", "學校"), ...subRows("school"));
   rows.push(facetRow("medical", "醫療"), ...subRows("medical"));
   rows.push(facetRow("parking", "停車"), ...subRows("parking"));
   rows.push(facetRow("disamenity", "嫌惡設施"), ...subRows("disamenity"));
@@ -1071,10 +1262,6 @@ function buildRows(cards: (LocationCard | null)[]): CRow[] {
     value: (c) => c.rentRef?.kinds.find((k) => k.kind === "整層住家")?.medianPerPing ?? null,
     text: (c) => { const v = c.rentRef?.kinds.find((k) => k.kind === "整層住家")?.medianPerPing; return v == null ? "未說明" : `${money(v)}／坪`; },
     detailKey: "rent",
-  });
-  rows.push({
-    key: "flood", label: "淹水紀錄", best: null, tag: "",
-    value: () => null, text: () => "未說明", detailKey: "flood",
   });
   return rows;
 }
@@ -1106,7 +1293,7 @@ function CompareView(props: {
   if (entries.length < 2) {
     return (
       <section className="pt-10">
-        <h1 className="text-2xl font-bold">比較地點</h1>
+        <h1 className="text-2xl font-semibold">比較地點</h1>
         <p className="mt-3 text-[var(--dim)]">
           {entries.length === 1 ? "目前只有 1 個地點，再加入一個就能並排比較（最多 4 個）。" : "還沒有加入任何地點。先查一個地點，在報告按「加入比較」。"}
         </p>
@@ -1122,12 +1309,13 @@ function CompareView(props: {
   const headCell = (e: CompareEntry, i: number) => (
     <div className="min-w-0">
       <label className="sr-only" htmlFor={`cmp-name-${i}`}>地點 {i + 1} 的自訂名稱</label>
-      <input {...FIELDS.createCard.selection.name} id={`cmp-name-${i}`} className="w-full min-h-[44px] rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-bold text-[var(--navy)]"
+      <input {...FIELDS.createCard.selection.name} id={`cmp-name-${i}`} className="w-full min-h-[44px] rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-semibold text-[var(--navy)]"
         value={e.label ?? e.name} onChange={(ev) => rename(i, ev.target.value)} />
       <small className="lc-hint block">{e.approx ? "約略位置" : "精確位置"}</small>
-      <span className="mt-1 flex gap-3">
-        <button type="button" className="text-[0.85rem] font-semibold text-[var(--accent-text)]" onClick={() => props.onOpenPlace(e)}>看報告</button>
-        <button type="button" className="text-[0.85rem] font-semibold text-[var(--dim)]" onClick={() => remove(i)}>移除</button>
+      <span className="mt-1 flex flex-wrap gap-x-4">
+        <button type="button" className="lc-link-btn" onClick={() => props.onOpenPlace(e)}>看報告</button>
+        <a className="lc-link-btn" href={gmapsUrl(e.lat, e.lng)} target="_blank" rel="noreferrer">在 Google Maps 開啟</a>
+        <button type="button" className="lc-link-btn dim" onClick={() => remove(i)}>移除</button>
       </span>
     </div>
   );
@@ -1139,7 +1327,7 @@ function CompareView(props: {
     const target = bestTarget(vals, row.best);
     const isBest = target != null && vals[i] === target;
     return (
-      <span className={isBest ? "font-bold text-[var(--accent-text)]" : undefined}>
+      <span className={isBest ? "font-semibold text-[var(--accent-text)]" : undefined}>
         {row.text(c)}
         {isBest ? <span className="lc-best-tag">{row.tag}</span> : null}
       </span>
@@ -1152,7 +1340,7 @@ function CompareView(props: {
         const c = cards[i];
         return (
           <div key={cmpKey(e)} className="min-w-0">
-            <h3 className="mb-1 text-[0.92rem] font-bold text-[var(--navy)]">{e.label ?? e.name}</h3>
+            <h3 className="mb-1 text-[0.92rem] font-semibold text-[var(--navy)]">{e.label ?? e.name}</h3>
             {c && row.detailKey ? <FacetDetail card={c} facetKey={row.detailKey} /> : <p className="lc-facet-detail">分析中…</p>}
           </div>
         );
@@ -1163,10 +1351,10 @@ function CompareView(props: {
   return (
     <div className="pt-6">
       <section>
-        <h1 className="text-[clamp(1.7rem,5vw,2.4rem)] font-bold leading-tight text-[var(--navy)]">地點比較</h1>
+        <h1 className="text-[clamp(1.7rem,5vw,2.4rem)] font-semibold leading-tight text-[var(--navy)]">地點比較</h1>
         <p className="mt-2 max-w-[38em] text-[var(--dim)]">
-          每一列標出最佳：佔比最高標「最佳」、距離最近標「最近」、數量最多標「最多」；租金每坪中位數最低標「最低」，不稱最佳。
-          平手全部標示，「未說明」不參與。每列可點開看逐地點明細。這個頁面的網址可以傳給別人看，不含金鑰。
+          每一列標出最佳：佔比最高標「最佳」、距離最近標「最近」、數量最多標「最多」；單價中位數與租金每坪中位數最低標「最低」，不稱最佳；學區、液化、淹水只列事實，不排名。
+          平手全部標示，「未說明」不參與。每列可點開看逐地點明細。這個頁面的網址可以傳給別人看。
         </p>
       </section>
 
@@ -1189,7 +1377,7 @@ function CompareView(props: {
                     {row.detailKey ? (
                       <button type="button" className="lc-cmp-more" aria-expanded={isOpen}
                         onClick={() => setOpenRow(isOpen ? null : row.key)}>
-                        {isOpen ? "收合 ▲" : "明細 ▼"}
+                        {isOpen ? "收合" : "明細"}<Chevron open={isOpen} />
                       </button>
                     ) : null}
                   </th>
@@ -1224,11 +1412,11 @@ function CompareView(props: {
             return (
               <div className="lc-stack-group" key={row.key}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="mb-1 text-[0.95rem] font-bold text-[var(--navy)]">{row.label}</h2>
+                  <h2 className="mb-1 text-[0.95rem] font-semibold text-[var(--navy)]">{row.label}</h2>
                   {row.detailKey ? (
                     <button type="button" className="lc-cmp-more" aria-expanded={isOpen}
                       onClick={() => setOpenRow(isOpen ? null : row.key)}>
-                      {isOpen ? "收合 ▲" : "明細 ▼"}
+                      {isOpen ? "收合" : "明細"}<Chevron open={isOpen} />
                     </button>
                   ) : null}
                 </div>
@@ -1250,7 +1438,7 @@ function CompareView(props: {
 
       <p className="py-5 text-[0.82rem] text-[var(--dim)]">
         資料僅供參考，不構成法律、投資或估價意見。週邊資料來自 OpenStreetMap，可能不完整。<br />
-        <button type="button" className="mt-2 font-semibold text-[var(--navy)]" onClick={props.onHome}>← 回首頁</button>
+        <button type="button" className="lc-link-btn navy mt-2" onClick={props.onHome}>← 回首頁</button>
       </p>
     </div>
   );

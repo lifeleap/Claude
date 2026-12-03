@@ -150,22 +150,26 @@ export { LABEL as PLACE_LABEL };
 
 /** 原始 Overpass 元素 → 各類別的數量與最近距離 */
 export function summarize(elements: OsmElement[], lat: number, lng: number): PlaceSummary {
-  const buckets: Record<string, { name: string | null; distance: number; note?: string | null }[]> = {};
-  const push = (cat: string, item: { name: string | null; distance: number; note?: string | null }) => { (buckets[cat] ??= []).push(item); };
+  type Item = { name: string | null; distance: number; note?: string | null; lat?: number; lng?: number };
+  const buckets: Record<string, Item[]> = {};
+  const push = (cat: string, item: Item) => { (buckets[cat] ??= []).push(item); };
   for (const el of elements) {
     const cat = classify(el.tags);
     if (!cat) continue;
     let d: number;
+    let pos: { lat: number; lng: number } | null = null; // 點位座標（v3 步行路線用；不影響任何評分）
     if (el.geometry) d = distanceToPolyline(lat, lng, el.geometry);
     else {
       const la = el.lat ?? el.center?.lat, lo = el.lon ?? el.center?.lon;
       if (la == null || lo == null) continue;
       d = haversine(lat, lng, la, lo);
+      pos = { lat: la, lng: lo };
     }
-    const item = {
+    const item: Item = {
       name: el.tags?.name ?? null,
       distance: Math.round(d),
       note: cat === "parking" ? (PARKING_KIND[el.tags?.["parking"] ?? ""] ?? null) : null,
+      ...(pos ? { lat: Number(pos.lat.toFixed(6)), lng: Number(pos.lng.toFixed(6)) } : {}),
     };
     push(cat, item);
     // 藥局／診所／醫院同時歸入 health 桶，供已驗證的生活機能評分使用（每筆只進一次，評分不變）
