@@ -1,0 +1,144 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #edf0f3;
+  --text: #151920;
+  --dim: #5e6875;
+  --border: #dce1e8;
+
+  /* System interactive primary (separated from Taiwan market red/green) */
+  --brand: #1d4ed8;
+  --brand-hover: #1e40af;
+  --brand-bg: #eff6ff;
+  --brand-border: #bfdbfe;
+  --accent: var(--brand);
+  --on-accent: #ffffff;
+
+  /* Taiwan market colors ONLY: price change, P&L, YoY/MoM, chip flow, sparkline */
+  --up: #d92d20;
+  --up-bg: #fdecea;
+  --down: #12805c;
+  --down-bg: #e6f4ee;
+
+  /* Semantic status colors (independent of market up/down) */
+  --safe: #0e7490;
+  --safe-bg: #ecfeff;
+  --safe-border: #a5f3fc;
+
+  --danger: #c2410c;
+  --danger-bg: #fff7ed;
+  --danger-border: #fdba74;
+
+  --warn: #b54708;
+  --warn-bg: #fef3e2;
+  --warn-border: #f8cfa0;
+
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--brand);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1318;
+    --surface: #171d24;
+    --surface-2: #202933;
+    --text: #e6edf3;
+    --dim: #8c99a7;
+    --border: #2a3440;
+
+    --brand: #60a5fa;
+    --brand-hover: #3b82f6;
+    --brand-bg: #172540;
+    --brand-border: #1e3a6d;
+    --accent: var(--brand);
+    --on-accent: #0b2447;
+
+    --up: #f0564f;
+    --up-bg: #3a2326;
+    --down: #3fb68b;
+    --down-bg: #1d2f28;
+
+    --safe: #38bdf8;
+    --safe-bg: #102a38;
+    --safe-border: #1d4d63;
+
+    --danger: #dc2626;
+    --danger-bg: #381b18;
+    --danger-border: #7f1d1d;
+
+    --warn: #f5a524;
+    --warn-bg: #382c0f;
+    --warn-border: #714a12;
+  }
+}
+
+body {
+  font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pb-safe-nav {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Comfortable touch targets: inputs/selects at 44px, buttons at least 36px (primary buttons use min-h-11 / 44px) */
+@layer base {
+  input:not([type="checkbox"], [type="radio"]),
+  select {
+    min-height: 2.75rem;
+  }
+  button,
+  [role="button"],
+  summary {
+    min-height: 2.25rem;
+  }
+}

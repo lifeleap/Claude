@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795103052810,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795103052810,
+      "tag": "0002_strong_stock_scans_and_verdicts",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795105142055,
+      "tag": "0003_holdings_favorites_watch_marks_settings_positions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795110966782,
+      "tag": "0004_add_diag_cache",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795143302179,
+      "tag": "0005_add_position_stop_change_history",
+      "breakpoints": true
+    }
+  ]
+}

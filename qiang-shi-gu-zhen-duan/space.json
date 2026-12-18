@@ -1,0 +1,10 @@
+{
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [
+    "qiang-shi-gu-zhen-duan-daily-scan"
+  ],
+  "name": "強勢股診斷",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "qiang-shi-gu-zhen-duan"
+}
